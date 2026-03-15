@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../context/theme.js";
 import {
@@ -7,7 +7,7 @@ import {
   DAY_NAMES,
   MO_NAMES,
 } from "../utils/helpers.js";
-import { loadProfile, loadWorkoutLogs, loadDismissedShifts, saveDismissedShifts } from "../utils/storage.js";
+import { loadProfile, loadWorkoutLogs, loadDismissedShifts, saveDismissedShifts, pruneDismissedShifts } from "../utils/storage.js";
 import { getPersonalizedConfig } from "../utils/personalization-engine.js";
 import {
   getOverviewStats,
@@ -35,10 +35,18 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
 
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
-  const logs = useMemo(() => loadWorkoutLogs(), []);
+  // Read logs fresh each render — localStorage reads are fast, and stale logs
+  // cause missed-workout indicators to stick after completing a workout
+  const logs = loadWorkoutLogs();
 
   // Missed workout detection
   const [dismissedIds, setDismissedIds] = useState(() => loadDismissedShifts());
+
+  // Prune stale dismissed shift IDs on mount
+  useEffect(() => {
+    const pruned = pruneDismissedShifts(plan.planId, monthData);
+    if (pruned) setDismissedIds(pruned);
+  }, []);
   const missedWorkouts = useMemo(
     () => detectMissedWorkouts(logs, monthData, plan.planId),
     [logs, monthData, plan.planId],
@@ -47,11 +55,16 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
     m => !dismissedIds.includes(`${plan.planId}:${m.dayNum}`),
   );
 
+  const [shiftError, setShiftError] = useState(null);
+
   const handleAcceptShift = (missed) => {
     if (!onMonthDataChange) return;
-    const { monthData: updated, shiftedTo } = shiftMissedWorkout(monthData, missed.weekIdx, missed.dayIdx);
-    if (shiftedTo) {
+    const { monthData: updated, shiftedCount } = shiftMissedWorkout(monthData, missed.weekIdx, missed.dayIdx);
+    if (shiftedCount > 0) {
       onMonthDataChange(updated);
+    } else {
+      setShiftError("Couldn't shift — no days remaining after this one");
+      setTimeout(() => setShiftError(null), 3000);
     }
     // Mark as handled
     const id = `${plan.planId}:${missed.dayNum}`;
@@ -189,7 +202,7 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
                       Missed: {missed.label}
                     </div>
                     <div style={{ fontSize: 11, color: t.textDim, marginTop: 2 }}>
-                      {dateStr} — Shift to next available rest day?
+                      {dateStr} — Shift remaining workouts forward?
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
@@ -202,12 +215,17 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
                       padding: "6px 12px", borderRadius: 6,
                       border: "none", background: "#F59E0B", color: "#000",
                       fontSize: 11, fontWeight: 700, cursor: "pointer",
-                    }}>Shift</button>
+                    }}>Shift Plan</button>
                   </div>
                 </div>
               </div>
             );
           })}
+        </div>
+      )}
+      {shiftError && (
+        <div style={{ marginBottom: 12, padding: "10px 16px", borderRadius: 8, background: "rgba(239,68,68,0.08)", color: "#EF4444", fontSize: 12, fontWeight: 600 }}>
+          {shiftError}
         </div>
       )}
 

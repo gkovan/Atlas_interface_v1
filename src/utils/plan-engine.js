@@ -166,7 +166,7 @@ export function getGapSuggestions(weekTemplate, count = 3) {
   }).filter(c => c.score > 0).sort((a, b) => a.isNew !== b.isNew ? (a.isNew ? -1 : 1) : b.score - a.score).slice(0, count);
 }
 
-/* ── Shift a missed workout to the next available rest day ──── */
+/* ── Shift entire plan forward from a missed workout ────────── */
 
 export function shiftMissedWorkout(monthData, missedWeekIdx, missedDayIdx) {
   // Deep clone to avoid mutation
@@ -176,42 +176,59 @@ export function shiftMissedWorkout(monthData, missedWeekIdx, missedDayIdx) {
   }));
 
   const missedDay = updated[missedWeekIdx].days[missedDayIdx];
-  if (!missedDay || missedDay.isRest) return { monthData: updated, shiftedTo: null };
+  if (!missedDay || missedDay.isRest) return { monthData: updated, shiftedCount: 0 };
 
-  // Find the next rest day after the missed day
+  // Flatten all days from missed day onward into a linear list
+  const tail = [];
   for (let wi = missedWeekIdx; wi < updated.length; wi++) {
-    const startDi = wi === missedWeekIdx ? missedDayIdx + 1 : 0;
+    const startDi = wi === missedWeekIdx ? missedDayIdx : 0;
     for (let di = startDi; di < updated[wi].days.length; di++) {
-      const candidate = updated[wi].days[di];
-      if (candidate.isRest) {
-        // Swap: rest day gets the workout, missed day becomes rest
-        updated[wi].days[di] = {
-          ...missedDay,
-          dayNum: candidate.dayNum,
-          date: candidate.date,
-          shiftedFrom: { weekIdx: missedWeekIdx, dayIdx: missedDayIdx, originalDate: missedDay.date },
-        };
-        updated[missedWeekIdx].days[missedDayIdx] = {
-          dayNum: missedDay.dayNum,
-          date: missedDay.date,
-          label: "Rest",
-          isRest: true,
-          exercises: [],
-          wasSkipped: true,
-        };
-        return {
-          monthData: updated,
-          shiftedTo: { weekIdx: wi, dayIdx: di, date: candidate.date, label: missedDay.label },
-        };
-      }
+      tail.push({ wi, di });
     }
   }
 
-  // No rest day found — can't shift
-  return { monthData: updated, shiftedTo: null };
+  if (tail.length <= 1) return { monthData: updated, shiftedCount: 0 };
+
+  // Save the workout content (label, exercises, isRest, etc.) for each slot
+  const contents = tail.map(({ wi, di }) => {
+    const d = updated[wi].days[di];
+    return { label: d.label, isRest: d.isRest, exercises: d.exercises, supersetGroup: d.supersetGroup };
+  });
+
+  // Mark the missed day as rest
+  const missedSlot = tail[0];
+  updated[missedSlot.wi].days[missedSlot.di] = {
+    dayNum: missedDay.dayNum,
+    date: missedDay.date,
+    label: "Rest",
+    isRest: true,
+    exercises: [],
+    wasSkipped: true,
+  };
+
+  // Shift each subsequent day's content forward by one position
+  // Day at tail[1] gets contents[0] (the missed workout), tail[2] gets contents[1], etc.
+  let shiftedCount = 0;
+  for (let i = 1; i < tail.length; i++) {
+    const { wi, di } = tail[i];
+    const slot = updated[wi].days[di];
+    const prev = contents[i - 1]; // content that was at the previous position
+    updated[wi].days[di] = {
+      dayNum: slot.dayNum,
+      date: slot.date,
+      label: prev.label,
+      isRest: prev.isRest,
+      exercises: prev.exercises,
+      shiftedFrom: { originalDate: updated[missedSlot.wi].days[missedSlot.di].date },
+    };
+    shiftedCount++;
+  }
+
+  // The last day's original content is dropped (falls off the end)
+  return { monthData: updated, shiftedCount };
 }
 
-/* ── Apply time-off: mark days as rest and redistribute ─────── */
+/* ── Apply time-off: mark days as rest, shift remaining forward ── */
 
 export function applyTimeOff(monthData, fromDate, toDate) {
   const from = new Date(fromDate); from.setHours(0, 0, 0, 0);
@@ -222,49 +239,105 @@ export function applyTimeOff(monthData, fromDate, toDate) {
     days: w.days.map(d => ({ ...d })),
   }));
 
-  // Collect training days that fall within the time-off range
-  const displaced = [];
+  // Find the first training day inside the time-off window
+  let firstAffectedWi = -1, firstAffectedDi = -1;
+  const timeOffDayCount = [];
+
   updated.forEach((week, wi) => {
     week.days.forEach((day, di) => {
-      if (day.isRest) return;
       const d = new Date(day.date); d.setHours(0, 0, 0, 0);
       if (d >= from && d <= to) {
-        displaced.push({ weekIdx: wi, dayIdx: di, day: { ...day } });
-        // Mark as rest
-        updated[wi].days[di] = {
-          dayNum: day.dayNum,
-          date: day.date,
-          label: "Rest (Time Off)",
-          isRest: true,
-          exercises: [],
-          timeOff: true,
-        };
+        if (!day.isRest && firstAffectedWi === -1) {
+          firstAffectedWi = wi;
+          firstAffectedDi = di;
+        }
+        if (!day.isRest) timeOffDayCount.push({ wi, di });
       }
     });
   });
 
-  // Try to redistribute displaced workouts to rest days after the time-off range
-  for (const { day } of displaced) {
-    let placed = false;
-    for (let wi = 0; wi < updated.length && !placed; wi++) {
-      for (let di = 0; di < updated[wi].days.length && !placed; di++) {
-        const candidate = updated[wi].days[di];
-        const d = new Date(candidate.date); d.setHours(0, 0, 0, 0);
-        if (d > to && candidate.isRest && !candidate.timeOff) {
-          updated[wi].days[di] = {
-            ...day,
-            dayNum: candidate.dayNum,
-            date: candidate.date,
-            shiftedFrom: { originalDate: day.date },
-          };
-          placed = true;
-        }
-      }
+  if (timeOffDayCount.length === 0) return updated; // no training days affected
+
+  // Flatten all days from the first affected training day onward
+  const tail = [];
+  for (let wi = firstAffectedWi; wi < updated.length; wi++) {
+    const startDi = wi === firstAffectedWi ? firstAffectedDi : 0;
+    for (let di = startDi; di < updated[wi].days.length; di++) {
+      tail.push({ wi, di });
     }
-    // If no slot found, the workout is simply dropped (stays as rest)
+  }
+
+  // Save workout content for each slot
+  const contents = tail.map(({ wi, di }) => {
+    const d = updated[wi].days[di];
+    return { label: d.label, isRest: d.isRest, exercises: d.exercises };
+  });
+
+  // Determine which tail indices fall within the time-off range
+  const timeOffIndices = new Set();
+  tail.forEach(({ wi, di }, idx) => {
+    const d = new Date(updated[wi].days[di].date); d.setHours(0, 0, 0, 0);
+    if (d >= from && d <= to) timeOffIndices.add(idx);
+  });
+
+  // Mark all time-off days as rest
+  for (const idx of timeOffIndices) {
+    const { wi, di } = tail[idx];
+    const slot = updated[wi].days[di];
+    updated[wi].days[di] = {
+      dayNum: slot.dayNum,
+      date: slot.date,
+      label: "Rest (Time Off)",
+      isRest: true,
+      exercises: [],
+      timeOff: true,
+    };
+  }
+
+  // Collect non-time-off workout content (preserving order)
+  const nonTimeOffContent = contents.filter((_, idx) => !timeOffIndices.has(idx));
+
+  // Place non-time-off content into non-time-off slots after the time-off range
+  const availableSlots = tail.filter((_, idx) => !timeOffIndices.has(idx));
+  for (let i = 0; i < availableSlots.length; i++) {
+    const { wi, di } = availableSlots[i];
+    const slot = updated[wi].days[di];
+    if (i < nonTimeOffContent.length) {
+      const content = nonTimeOffContent[i];
+      updated[wi].days[di] = {
+        dayNum: slot.dayNum,
+        date: slot.date,
+        label: content.label,
+        isRest: content.isRest,
+        exercises: content.exercises,
+        ...(i > 0 || contents[0].isRest ? {} : { shiftedFrom: { originalDate: "time-off" } }),
+      };
+    } else {
+      // Extra slots at the end become rest (workouts dropped)
+      updated[wi].days[di] = {
+        dayNum: slot.dayNum,
+        date: slot.date,
+        label: "Rest",
+        isRest: true,
+        exercises: [],
+      };
+    }
   }
 
   return updated;
+}
+
+/* ── Apply all stored time-off ranges to month data ──────────── */
+
+export function applyAllTimeOff(monthData, timeOffRanges) {
+  if (!timeOffRanges || timeOffRanges.length === 0) return monthData;
+  let result = monthData;
+  // Sort ranges chronologically so shifts compose correctly
+  const sorted = [...timeOffRanges].sort((a, b) => new Date(a.from) - new Date(b.from));
+  for (const range of sorted) {
+    result = applyTimeOff(result, range.from, range.to);
+  }
+  return result;
 }
 
 /** Returns a Map of supersetGroup → [exerciseIndex, ...] for a day's exercises. */
