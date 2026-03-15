@@ -2,6 +2,9 @@
 //   - A string (exercise ID): "barbell_bench_press"
 //   - An object with optional supersetGroup: { id: "barbell_curl", supersetGroup: 1 }
 // Exercises sharing the same supersetGroup number within a day are performed as a superset.
+// Optional supersetStartSet (1-indexed): which set number to begin supersetting from.
+//   Default is 1 (all sets). E.g., supersetStartSet: 3 means sets 1-2 are standalone,
+//   sets 3+ are interleaved with the partner exercise.
 
 export const SPLIT_PRESETS = {
   ppl: { name: "Push / Pull / Legs", shortName: "PPL", description: "Classic 6-day split. Each muscle group hit 2x/week.", daysPerWeek: 6, cycleLength: 3, tags: ["hypertrophy", "intermediate", "6-day"],

@@ -283,6 +283,27 @@ export function saveDismissedShifts(shifts) {
   } catch { /* */ }
 }
 
+/** Prune dismissed shift IDs that don't belong to the current plan or reference
+ *  dayNums no longer present in monthData. Returns the pruned array if anything
+ *  changed, or null if no pruning was needed. */
+export function pruneDismissedShifts(currentPlanId, monthData) {
+  const all = loadDismissedShifts();
+  if (all.length === 0) return null;
+  // Collect valid dayNums from current month
+  const validDayNums = new Set();
+  monthData.forEach(w => w.days.forEach(d => { if (!d.isRest) validDayNums.add(d.dayNum); }));
+  const pruned = all.filter(id => {
+    if (!id.startsWith(currentPlanId + ":")) return false;
+    const dayNum = Number(id.split(":")[1]);
+    return validDayNums.has(dayNum);
+  });
+  if (pruned.length !== all.length) {
+    saveDismissedShifts(pruned);
+    return pruned;
+  }
+  return null;
+}
+
 /* ── Time Off ────────────────────────────────────────────────── */
 
 const TIMEOFF_KEY = `${PREFIX}timeoff`;

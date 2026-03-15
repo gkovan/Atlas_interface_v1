@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { themes, ThemeContext, resolveThemeKey } from "./context/theme.js";
 import { PlanDataContext } from "./context/plan-data.js";
-import { buildMonthFromPlan, DEFAULT_PLAN, clonePlan, ensurePlanId } from "./utils/plan-engine.js";
+import { buildMonthFromPlan, DEFAULT_PLAN, clonePlan, ensurePlanId, applyAllTimeOff } from "./utils/plan-engine.js";
 import { loadPlan, savePlan, loadTheme, saveTheme, hasSavedPlan, pullFromCloud, pushToCloud, loadProfile, saveProfile, isOnboardingComplete, seedDemoData, isDemoMode, exitDemoMode, archiveCurrentLogs } from "./utils/storage.js";
 import { onAuthStateChange, signOut, updateUserMetadata } from "./lib/supabase.js";
 
@@ -166,7 +166,11 @@ export default function App() {
       archiveCurrentLogs(plan.planId, plan.splitName);
     }
     const nextPlan = ensurePlanId(clonePlan(builderPlan));
-    const newMonth = buildMonthFromPlan(nextPlan);
+    let newMonth = buildMonthFromPlan(nextPlan);
+    // Apply any planned time-off ranges
+    if (nextPlan.timeOffRanges && nextPlan.timeOffRanges.length > 0) {
+      newMonth = applyAllTimeOff(newMonth, nextPlan.timeOffRanges);
+    }
     setPlan(nextPlan);
     setMonthData(newMonth);
     navigate("/dashboard");

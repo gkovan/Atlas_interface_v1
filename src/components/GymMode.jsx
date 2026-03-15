@@ -340,69 +340,176 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
 
         {/* Left: scrollable exercise list */}
         <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 40px" }}>
-          {day.exercises.map((entry, ei) => {
-            const ex = EXERCISES[entry.exercise_id];
-            if (!ex) return null;
-            const loggedCount = entry.sets.filter((_, si) => logged[`${ei}_${si}`] != null).length;
-            const allDone = loggedCount === entry.sets.length;
-            const gid = exToGroup.get(ei);
-            const isFirstInGroup = gid != null && ssGroups.get(gid)[0] === ei;
+          {(() => {
+            const SS_COLORS = ["#8B5CF6", "#3B82F6", "#F59E0B", "#EF4444"];
+            const rendered = new Set();
+            return day.exercises.map((entry, ei) => {
+              if (rendered.has(ei)) return null;
+              const gid = exToGroup.get(ei);
 
-            return (
-              <div key={ei} style={{
-                background: allDone ? "rgba(34,197,94,0.04)" : t.surface,
-                border: `1px solid ${allDone ? "rgba(34,197,94,0.2)" : t.border}`,
-                borderRadius: 14, padding: 20,
-                marginBottom: gid != null && !isFirstInGroup ? 0 : 10,
-                marginTop: gid != null && !isFirstInGroup ? -1 : 0,
-                borderTopLeftRadius: gid != null && !isFirstInGroup ? 0 : 14,
-                borderTopRightRadius: gid != null && !isFirstInGroup ? 0 : 14,
-                borderBottomLeftRadius: gid != null && ssGroups.get(gid)[ssGroups.get(gid).length - 1] !== ei ? 0 : 14,
-                borderBottomRightRadius: gid != null && ssGroups.get(gid)[ssGroups.get(gid).length - 1] !== ei ? 0 : 14,
-                transition: "all 0.2s",
-              }}>
-                {/* Superset badge - show on first exercise in group */}
-                {isFirstInGroup && (
-                  <div style={{
-                    display: "inline-block",
-                    fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
-                    padding: "3px 8px", borderRadius: 6,
-                    background: "rgba(139,92,246,0.12)", color: "#8B5CF6",
-                    marginBottom: 10,
+              // ── Standalone exercise (no superset) ──
+              if (gid == null) {
+                rendered.add(ei);
+                const ex = EXERCISES[entry.exercise_id];
+                if (!ex) return null;
+                const loggedCount = entry.sets.filter((_, si) => logged[`${ei}_${si}`] != null).length;
+                const allDone = loggedCount === entry.sets.length;
+                return (
+                  <div key={ei} style={{
+                    background: allDone ? "rgba(34,197,94,0.04)" : t.surface,
+                    border: `1px solid ${allDone ? "rgba(34,197,94,0.2)" : t.border}`,
+                    borderRadius: 14, padding: 20, marginBottom: 10, transition: "all 0.2s",
                   }}>
-                    Superset
-                  </div>
-                )}
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
-                  <div>
-                    <div style={{ fontSize: 17, fontWeight: 700, color: allDone ? "#22C55E" : t.text }}>{ex.name}</div>
-                    <div style={{ display: "flex", gap: 4, marginTop: 6, flexWrap: "wrap" }}>
-                      {ex.muscles.filter((m) => m.role === "direct").map((m) => (
-                        <span key={m.name} style={{ fontSize: 10, padding: "2px 8px", borderRadius: 8, background: `${MUSCLE_COLORS[m.name] || "#666"}18`, color: MUSCLE_COLORS[m.name] || "#888" }}>
-                          {m.name}
-                        </span>
-                      ))}
+                    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
+                      <div>
+                        <div style={{ fontSize: 17, fontWeight: 700, color: allDone ? "#22C55E" : t.text }}>{ex.name}</div>
+                        <div style={{ display: "flex", gap: 4, marginTop: 6, flexWrap: "wrap" }}>
+                          {ex.muscles.filter((m) => m.role === "direct").map((m) => (
+                            <span key={m.name} style={{ fontSize: 10, padding: "2px 8px", borderRadius: 8, background: `${MUSCLE_COLORS[m.name] || "#666"}18`, color: MUSCLE_COLORS[m.name] || "#888" }}>{m.name}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div style={{ fontSize: 11, color: allDone ? "#22C55E" : t.textFaint }}>{loggedCount}/{entry.sets.length}</div>
+                    </div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                      {entry.sets.map((s, si) => {
+                        const key = `${ei}_${si}`;
+                        return <GymSetPill key={si} set={s} idx={si} logged={logged[key]} isNext={key === nextSetKey} onLog={() => setModal({ exercise: entry, set: s, exIdx: ei, setIdx: si })} />;
+                      })}
                     </div>
                   </div>
-                  <div style={{ fontSize: 11, color: allDone ? "#22C55E" : t.textFaint }}>
-                    {loggedCount}/{entry.sets.length}
+                );
+              }
+
+              // ── Superset block: zippered view ──
+              const group = ssGroups.get(gid);
+              if (group[0] !== ei) return null; // only render once, on first exercise
+              group.forEach(idx => rendered.add(idx));
+
+              const groupExercises = group.map((idx, gi) => {
+                const e = day.exercises[idx];
+                const ex = EXERCISES[e.exercise_id];
+                const color = SS_COLORS[gi % SS_COLORS.length];
+                const letter = String.fromCharCode(65 + gi);
+                const startSet = (e.supersetStartSet || 1) - 1; // 0-indexed
+                return { idx, entry: e, ex, color, letter, startSet };
+              });
+
+              // Calculate total logged for the group
+              const groupTotalSets = group.reduce((s, idx) => s + day.exercises[idx].sets.length, 0);
+              const groupLoggedSets = group.reduce((s, idx) => s + day.exercises[idx].sets.filter((_, si) => logged[`${idx}_${si}`] != null).length, 0);
+              const groupAllDone = groupLoggedSets === groupTotalSets;
+
+              // Determine max sets and the superset start point
+              const maxSets = Math.max(...groupExercises.map(g => g.entry.sets.length));
+              const supersetStart = Math.max(...groupExercises.map(g => g.startSet));
+
+              return (
+                <div key={`ss-${gid}`} style={{
+                  background: groupAllDone ? "rgba(34,197,94,0.04)" : t.surface,
+                  border: `1px solid ${groupAllDone ? "rgba(34,197,94,0.2)" : t.border}`,
+                  borderLeft: "3px solid #8B5CF6",
+                  borderRadius: 14, padding: 20, marginBottom: 10, transition: "all 0.2s",
+                }}>
+                  {/* Superset header */}
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                      <span style={{
+                        fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
+                        padding: "3px 8px", borderRadius: 6,
+                        background: "rgba(139,92,246,0.12)", color: "#8B5CF6",
+                      }}>Superset</span>
+                      <span style={{ fontSize: 11, color: t.textFaint }}>{groupLoggedSets}/{groupTotalSets} sets</span>
+                    </div>
+                  </div>
+
+                  {/* Exercise labels */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 6, marginBottom: 16 }}>
+                    {groupExercises.map(g => (
+                      <div key={g.idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <span style={{
+                          width: 20, height: 20, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center",
+                          background: `${g.color}20`, color: g.color, fontSize: 11, fontWeight: 800, flexShrink: 0,
+                        }}>{g.letter}</span>
+                        <span style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
+                        <div style={{ display: "flex", gap: 3, marginLeft: 4 }}>
+                          {g.ex?.muscles.filter(m => m.role === "direct").map(m => (
+                            <span key={m.name} style={{ fontSize: 9, padding: "1px 6px", borderRadius: 6, background: `${MUSCLE_COLORS[m.name] || "#666"}18`, color: MUSCLE_COLORS[m.name] || "#888" }}>{m.name}</span>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Zippered set rows */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                    {Array.from({ length: maxSets }, (_, si) => {
+                      const isSupersetRound = si >= supersetStart;
+                      // Show round divider
+                      const showDivider = si === supersetStart && supersetStart > 0;
+                      return (
+                        <div key={si}>
+                          {showDivider && (
+                            <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0", opacity: 0.5 }}>
+                              <div style={{ flex: 1, height: 1, background: t.borderLight }} />
+                              <span style={{ fontSize: 9, color: "#8B5CF6", fontWeight: 600, textTransform: "uppercase" }}>Superset starts</span>
+                              <div style={{ flex: 1, height: 1, background: t.borderLight }} />
+                            </div>
+                          )}
+                          {isSupersetRound && groupExercises.length > 1 && (
+                            <div style={{ fontSize: 9, color: t.textDim, fontWeight: 600, marginTop: si > supersetStart ? 8 : 0, marginBottom: 4, textTransform: "uppercase", letterSpacing: "0.05em" }}>
+                              Round {si - supersetStart + 1}
+                            </div>
+                          )}
+                          {groupExercises.map(g => {
+                            if (si >= g.entry.sets.length) return null;
+                            const set = g.entry.sets[si];
+                            const key = `${g.idx}_${si}`;
+                            const isLogged = logged[key] != null;
+                            const isNext = key === nextSetKey;
+                            return (
+                              <div key={key} style={{
+                                display: "flex", alignItems: "center", gap: 10,
+                                padding: "8px 10px", borderRadius: 8, marginBottom: 2,
+                                background: isLogged ? `${g.color}08` : isNext ? `${g.color}06` : "transparent",
+                                border: isNext ? `1px solid ${g.color}40` : "1px solid transparent",
+                                cursor: !isLogged && isNext ? "pointer" : "default",
+                                transition: "all 0.15s",
+                              }} onClick={() => !isLogged && isNext && setModal({ exercise: g.entry, set, exIdx: g.idx, setIdx: si })}>
+                                {/* Exercise letter badge */}
+                                <span style={{
+                                  width: 18, height: 18, borderRadius: 5, display: "flex", alignItems: "center", justifyContent: "center",
+                                  background: `${g.color}20`, color: g.color, fontSize: 9, fontWeight: 800, flexShrink: 0,
+                                }}>{g.letter}</span>
+                                {/* Set info */}
+                                <span style={{ fontSize: 11, color: t.textDim, width: 36, flexShrink: 0 }}>Set {si + 1}</span>
+                                <span style={{ fontSize: 13, fontWeight: 600, color: isLogged ? g.color : t.text, flex: 1 }}>
+                                  {isLogged
+                                    ? `${logged[key].w > 0 ? logged[key].w : "BW"} \u00d7 ${logged[key].reps}${logged[key].rpe ? ` @${logged[key].rpe}` : ""}`
+                                    : `${set.w > 0 ? set.w : "BW"} \u00d7 ${set.r}`
+                                  }
+                                </span>
+                                {/* Status */}
+                                {isLogged ? (
+                                  <span style={{ fontSize: 12, color: logged[key].completed ? "#22C55E" : "#EF4444" }}>
+                                    {logged[key].completed ? "\u2713" : "\u2717"}
+                                  </span>
+                                ) : isNext ? (
+                                  <span style={{ fontSize: 10, fontWeight: 700, color: g.color, padding: "3px 8px", borderRadius: 6, background: `${g.color}15` }}>LOG</span>
+                                ) : (
+                                  <span style={{ fontSize: 12, color: t.textFaint, opacity: 0.4 }}>\u2022</span>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                  {entry.sets.map((s, si) => {
-                    const key = `${ei}_${si}`;
-                    return (
-                      <GymSetPill
-                        key={si} set={s} idx={si} logged={logged[key]}
-                        isNext={key === nextSetKey}
-                        onLog={() => setModal({ exercise: entry, set: s, exIdx: ei, setIdx: si })}
-                      />
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })}
+              );
+            });
+          })()}
         </div>
 
         {/* Right: sticky dashboard panel */}

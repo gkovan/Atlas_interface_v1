@@ -45,6 +45,7 @@ export default function StepExercises({ plan, onChange }) {
   const addSet = (ei) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map((e, i) => { if (i !== ei) return e; const last = e.setDetails[e.setDetails.length - 1] || { reps: 10, weight: 0 }; return { ...e, setDetails: [...e.setDetails, { ...last }] }; }) }));
   const removeSet = (ei, si) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map((e, i) => { if (i !== ei) return e; const sd = e.setDetails.filter((_, j) => j !== si); return { ...e, setDetails: sd.length ? sd : [{ reps: 10, weight: 0 }] }; }) }));
   const reorderExercise = (from, to) => { if (from === to) return; setExpandedIdx(null); updateDay(selectedSeqIdx, d => { const a = [...d.exercises]; const [it] = a.splice(from, 1); a.splice(to, 0, it); return { ...d, exercises: a }; }); };
+  const setSupersetStartSet = (ei, val) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map((e, i) => i !== ei ? e : { ...e, supersetStartSet: val }) }));
 
   // Toggle superset link between two adjacent exercises
   const toggleSupersetLink = (idxA, idxB) => updateDay(selectedSeqIdx, d => {
@@ -180,6 +181,20 @@ export default function StepExercises({ plan, onChange }) {
                         </div>
                       ))}
                       <button onClick={() => addSet(ei)} style={{ marginTop: 8, marginLeft: 28, fontSize: 11, padding: "5px 14px", borderRadius: 8, background: "transparent", border: `1px dashed ${t.borderLight}`, color: "#3B82F6", cursor: "pointer" }}>+ Add Set</button>
+                      {entry.supersetGroup != null && (
+                        <div style={{ marginTop: 8, marginLeft: 28, display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ fontSize: 10, color: t.textDim }}>Start supersetting from set</span>
+                          <select
+                            value={entry.supersetStartSet || 1}
+                            onChange={e => setSupersetStartSet(ei, Number(e.target.value))}
+                            style={{ padding: "3px 6px", borderRadius: 6, border: `1px solid ${t.borderLight}`, background: t.surface2, color: t.text, fontSize: 11 }}
+                          >
+                            {entry.setDetails.map((_, si) => (
+                              <option key={si} value={si + 1}>Set {si + 1}</option>
+                            ))}
+                          </select>
+                        </div>
+                      )}
                     </div>
                   )}
                   {/* Superset link/unlink button between adjacent exercises */}

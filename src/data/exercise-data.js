@@ -1019,5 +1019,6 @@ export function getExDefault(entry) {
   const d = EXERCISE_DEFAULTS[exId] || { sets: 3, reps: 10, weight: 0 };
   const result = { id: exId, setDetails: Array.from({ length: d.sets }, () => ({ reps: d.reps, weight: d.weight })) };
   if (supersetGroup != null) result.supersetGroup = supersetGroup;
+  if (typeof entry === "object" && entry.supersetStartSet != null) result.supersetStartSet = entry.supersetStartSet;
   return result;
 }
