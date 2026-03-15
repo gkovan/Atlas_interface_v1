@@ -46,6 +46,28 @@ export default function StepExercises({ plan, onChange }) {
   const removeSet = (ei, si) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map((e, i) => { if (i !== ei) return e; const sd = e.setDetails.filter((_, j) => j !== si); return { ...e, setDetails: sd.length ? sd : [{ reps: 10, weight: 0 }] }; }) }));
   const reorderExercise = (from, to) => { if (from === to) return; setExpandedIdx(null); updateDay(selectedSeqIdx, d => { const a = [...d.exercises]; const [it] = a.splice(from, 1); a.splice(to, 0, it); return { ...d, exercises: a }; }); };
 
+  // Toggle superset link between two adjacent exercises
+  const toggleSupersetLink = (idxA, idxB) => updateDay(selectedSeqIdx, d => {
+    const exs = d.exercises.map(e => ({ ...e }));
+    const a = exs[idxA], b = exs[idxB];
+    const aGroup = a.supersetGroup ?? null;
+    const bGroup = b.supersetGroup ?? null;
+    if (aGroup != null && aGroup === bGroup) {
+      // Already linked — unlink both
+      delete a.supersetGroup;
+      delete b.supersetGroup;
+    } else if (aGroup != null) {
+      b.supersetGroup = aGroup;
+    } else if (bGroup != null) {
+      a.supersetGroup = bGroup;
+    } else {
+      const maxGroup = exs.reduce((mx, e) => Math.max(mx, e.supersetGroup || 0), 0);
+      a.supersetGroup = maxGroup + 1;
+      b.supersetGroup = maxGroup + 1;
+    }
+    return { ...d, exercises: exs };
+  });
+
   const suggestions = useMemo(() => getGapSuggestions(wt, 4), [wt]);
   const allMuscles = useMemo(() => { const ms = new Set(); Object.values(EXERCISES).forEach(ex => ex.muscles.filter(m => m.role === "direct").forEach(m => ms.add(m.name))); return Array.from(ms).sort(); }, []);
   const filtered = Object.entries(EXERCISES).filter(([, ex]) => {
@@ -94,8 +116,16 @@ export default function StepExercises({ plan, onChange }) {
               const ex = EXERCISES[entry.id]; if (!ex) return null;
               const isExp = expandedIdx === ei;
               const sm = summarizeSets(entry);
+              const nextEntry = currentDay.exercises[ei + 1];
+              const isLinkedToNext = entry.supersetGroup != null && nextEntry?.supersetGroup === entry.supersetGroup;
               return (
                 <div key={`${entry.id}-${ei}`} style={{ marginBottom: 6 }}>
+                  {/* Superset badge */}
+                  {entry.supersetGroup != null && (ei === 0 || currentDay.exercises[ei - 1]?.supersetGroup !== entry.supersetGroup) && (
+                    <div style={{ marginBottom: 4 }}>
+                      <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", padding: "3px 8px", borderRadius: 6, background: "rgba(139,92,246,0.12)", color: "#8B5CF6" }}>Superset</span>
+                    </div>
+                  )}
                   {/* Exercise header row */}
                   <div
                     draggable
@@ -151,6 +181,20 @@ export default function StepExercises({ plan, onChange }) {
                       ))}
                       <button onClick={() => addSet(ei)} style={{ marginTop: 8, marginLeft: 28, fontSize: 11, padding: "5px 14px", borderRadius: 8, background: "transparent", border: `1px dashed ${t.borderLight}`, color: "#3B82F6", cursor: "pointer" }}>+ Add Set</button>
                     </div>
+                  )}
+                  {/* Superset link/unlink button between adjacent exercises */}
+                  {ei < currentDay.exercises.length - 1 && (
+                    <button onClick={() => toggleSupersetLink(ei, ei + 1)} style={{
+                      display: "flex", alignItems: "center", justifyContent: "center", gap: 4,
+                      width: "100%", padding: "3px 0", margin: "2px 0",
+                      background: "transparent", border: "none",
+                      cursor: "pointer", fontSize: 9, fontWeight: 600,
+                      color: isLinkedToNext ? "#8B5CF6" : t.textDim,
+                      opacity: isLinkedToNext ? 1 : 0.6,
+                      transition: "all 0.15s",
+                    }}>
+                      {isLinkedToNext ? "Unlink superset" : "Link as superset"}
+                    </button>
                   )}
                 </div>
               );

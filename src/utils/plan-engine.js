@@ -48,13 +48,15 @@ export function buildMonthFromPlan(plan) {
         const exercises = isRest ? [] : day.exercises.map(entry => {
           const exId = typeof entry === "string" ? entry : entry.id;
           const sd = entry.setDetails || (EXERCISE_DEFAULTS[exId] ? Array.from({ length: EXERCISE_DEFAULTS[exId].sets }, () => ({ reps: EXERCISE_DEFAULTS[exId].reps, weight: EXERCISE_DEFAULTS[exId].weight })) : [{ reps: 10, weight: 0 }]);
-          return {
+          const ex = {
             exercise_id: exId,
             sets: sd.map(s => ({
               r: s.reps,
               w: s.weight > 0 ? Math.round(s.weight * overloadFactor / 5) * 5 : 0,
             })),
           };
+          if (entry.supersetGroup != null) ex.supersetGroup = entry.supersetGroup;
+          return ex;
         });
         return {
           dayNum: wi * 7 + di + 1,
@@ -161,6 +163,120 @@ export function getGapSuggestions(weekTemplate, count = 3) {
     ex.muscles.forEach(m => { if (underserved.includes(m.name)) score += m.contribution * (m.role === "direct" ? 3 : 1); });
     return { id, ...ex, score, directMuscles: ex.muscles.filter(m => m.role === "direct").map(m => m.name), isNew: !alreadyUsed.has(id) };
   }).filter(c => c.score > 0).sort((a, b) => a.isNew !== b.isNew ? (a.isNew ? -1 : 1) : b.score - a.score).slice(0, count);
+}
+
+/* ── Shift a missed workout to the next available rest day ──── */
+
+export function shiftMissedWorkout(monthData, missedWeekIdx, missedDayIdx) {
+  // Deep clone to avoid mutation
+  const updated = monthData.map(w => ({
+    ...w,
+    days: w.days.map(d => ({ ...d })),
+  }));
+
+  const missedDay = updated[missedWeekIdx].days[missedDayIdx];
+  if (!missedDay || missedDay.isRest) return { monthData: updated, shiftedTo: null };
+
+  // Find the next rest day after the missed day
+  for (let wi = missedWeekIdx; wi < updated.length; wi++) {
+    const startDi = wi === missedWeekIdx ? missedDayIdx + 1 : 0;
+    for (let di = startDi; di < updated[wi].days.length; di++) {
+      const candidate = updated[wi].days[di];
+      if (candidate.isRest) {
+        // Swap: rest day gets the workout, missed day becomes rest
+        updated[wi].days[di] = {
+          ...missedDay,
+          dayNum: candidate.dayNum,
+          date: candidate.date,
+          shiftedFrom: { weekIdx: missedWeekIdx, dayIdx: missedDayIdx, originalDate: missedDay.date },
+        };
+        updated[missedWeekIdx].days[missedDayIdx] = {
+          dayNum: missedDay.dayNum,
+          date: missedDay.date,
+          label: "Rest",
+          isRest: true,
+          exercises: [],
+          wasSkipped: true,
+        };
+        return {
+          monthData: updated,
+          shiftedTo: { weekIdx: wi, dayIdx: di, date: candidate.date, label: missedDay.label },
+        };
+      }
+    }
+  }
+
+  // No rest day found — can't shift
+  return { monthData: updated, shiftedTo: null };
+}
+
+/* ── Apply time-off: mark days as rest and redistribute ─────── */
+
+export function applyTimeOff(monthData, fromDate, toDate) {
+  const from = new Date(fromDate); from.setHours(0, 0, 0, 0);
+  const to = new Date(toDate); to.setHours(0, 0, 0, 0);
+
+  let updated = monthData.map(w => ({
+    ...w,
+    days: w.days.map(d => ({ ...d })),
+  }));
+
+  // Collect training days that fall within the time-off range
+  const displaced = [];
+  updated.forEach((week, wi) => {
+    week.days.forEach((day, di) => {
+      if (day.isRest) return;
+      const d = new Date(day.date); d.setHours(0, 0, 0, 0);
+      if (d >= from && d <= to) {
+        displaced.push({ weekIdx: wi, dayIdx: di, day: { ...day } });
+        // Mark as rest
+        updated[wi].days[di] = {
+          dayNum: day.dayNum,
+          date: day.date,
+          label: "Rest (Time Off)",
+          isRest: true,
+          exercises: [],
+          timeOff: true,
+        };
+      }
+    });
+  });
+
+  // Try to redistribute displaced workouts to rest days after the time-off range
+  for (const { day } of displaced) {
+    let placed = false;
+    for (let wi = 0; wi < updated.length && !placed; wi++) {
+      for (let di = 0; di < updated[wi].days.length && !placed; di++) {
+        const candidate = updated[wi].days[di];
+        const d = new Date(candidate.date); d.setHours(0, 0, 0, 0);
+        if (d > to && candidate.isRest && !candidate.timeOff) {
+          updated[wi].days[di] = {
+            ...day,
+            dayNum: candidate.dayNum,
+            date: candidate.date,
+            shiftedFrom: { originalDate: day.date },
+          };
+          placed = true;
+        }
+      }
+    }
+    // If no slot found, the workout is simply dropped (stays as rest)
+  }
+
+  return updated;
+}
+
+/** Returns a Map of supersetGroup → [exerciseIndex, ...] for a day's exercises. */
+export function getSupersetGroups(exercises) {
+  const groups = new Map();
+  exercises.forEach((entry, idx) => {
+    const sg = entry.supersetGroup ?? entry.supersetGroup;
+    if (sg != null) {
+      if (!groups.has(sg)) groups.set(sg, []);
+      groups.get(sg).push(idx);
+    }
+  });
+  return groups;
 }
 
 export function calcBuilderWeeklyVol(weekTemplate) {

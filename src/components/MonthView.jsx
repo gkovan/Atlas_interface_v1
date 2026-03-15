@@ -176,6 +176,34 @@ export default function MonthView({ onWeek, onDay }) {
                       {pat}
                     </span>
                   )}
+                  {/* Missed indicator: past training day with no logs */}
+                  {!isRest && isPast && !isToday && !dayHasLogs(day) && (
+                    <span style={{
+                      fontSize: 9,
+                      padding: "2px 6px",
+                      borderRadius: 4,
+                      background: "rgba(245,158,11,0.12)",
+                      color: "#F59E0B",
+                      fontWeight: 600,
+                      marginTop: 2,
+                    }}>
+                      Missed
+                    </span>
+                  )}
+                  {/* Shifted indicator */}
+                  {day.shiftedFrom && (
+                    <span style={{
+                      fontSize: 8,
+                      padding: "2px 6px",
+                      borderRadius: 4,
+                      background: "rgba(139,92,246,0.12)",
+                      color: "#8B5CF6",
+                      fontWeight: 600,
+                      marginTop: 2,
+                    }}>
+                      Moved
+                    </span>
+                  )}
                   {isToday && !isRest && (
                     dayHasLogs(day) ? (
                       <span style={{

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useTheme } from "../context/theme.js";
 import { EXERCISES } from "../data/exercise-data.js";
 import { MUSCLE_COLORS } from "../utils/helpers.js";
+import { getSupersetGroups } from "../utils/plan-engine.js";
 import { MiniBar } from "./shared.jsx";
 
 /* ── Helpers ──────────────────────────────────────────────────── */
@@ -215,12 +216,48 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
   const completedSets = Object.keys(logged).length;
   const pct = totalSets > 0 ? Math.round((completedSets / totalSets) * 100) : 0;
 
-  // Find the next unlogged set key (first in exercise/set order)
+  // Build superset groups: Map<groupId, exerciseIndex[]>
+  const ssGroups = getSupersetGroups(day.exercises);
+  // Reverse map: exerciseIndex → groupId
+  const exToGroup = new Map();
+  ssGroups.forEach((indices, gid) => indices.forEach(idx => exToGroup.set(idx, gid)));
+
+  // Build ordered set sequence: for supersets, interleave sets (A1, B1, A2, B2, ...)
+  // For standalone exercises, just go set by set
+  const setOrder = [];
+  const visited = new Set();
+  for (let ei = 0; ei < day.exercises.length; ei++) {
+    if (visited.has(ei)) continue;
+    const gid = exToGroup.get(ei);
+    if (gid != null) {
+      const group = ssGroups.get(gid);
+      group.forEach(idx => visited.add(idx));
+      // Interleave: for each set round, go through each exercise in the group
+      const maxSets = Math.max(...group.map(idx => day.exercises[idx].sets.length));
+      for (let si = 0; si < maxSets; si++) {
+        group.forEach(idx => {
+          if (si < day.exercises[idx].sets.length) {
+            setOrder.push({ ei: idx, si, isSuperset: true, isLastInGroup: idx === group[group.length - 1] });
+          }
+        });
+      }
+    } else {
+      visited.add(ei);
+      for (let si = 0; si < day.exercises[ei].sets.length; si++) {
+        setOrder.push({ ei, si, isSuperset: false, isLastInGroup: true });
+      }
+    }
+  }
+
+  // Find the next unlogged set key following superset-interleaved order
   let nextSetKey = null;
-  for (let ei = 0; ei < day.exercises.length && !nextSetKey; ei++) {
-    for (let si = 0; si < day.exercises[ei].sets.length && !nextSetKey; si++) {
-      const key = `${ei}_${si}`;
-      if (logged[key] == null) nextSetKey = key;
+  let nextIsLastInGroup = true;
+  for (const step of setOrder) {
+    const key = `${step.ei}_${step.si}`;
+    if (logged[key] == null) {
+      nextSetKey = key;
+      nextIsLastInGroup = step.isLastInGroup;
+      break;
     }
   }
 
@@ -249,7 +286,16 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
     const key = `${modal.exIdx}_${modal.setIdx}`;
     onLog(key, { w, reps: r, rpe, completed: r >= modal.set.r, ts: new Date().toISOString() });
     setModal(null);
-    setRestActive(true);
+    // Only start rest timer after the last exercise in a superset group (or for standalone exercises)
+    // For mid-superset sets, skip rest so user moves straight to the partner exercise
+    const gid = exToGroup.get(modal.exIdx);
+    if (gid != null) {
+      const group = ssGroups.get(gid);
+      const isLast = modal.exIdx === group[group.length - 1];
+      setRestActive(isLast);
+    } else {
+      setRestActive(true);
+    }
   };
 
   return (
@@ -299,13 +345,34 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
             if (!ex) return null;
             const loggedCount = entry.sets.filter((_, si) => logged[`${ei}_${si}`] != null).length;
             const allDone = loggedCount === entry.sets.length;
+            const gid = exToGroup.get(ei);
+            const isFirstInGroup = gid != null && ssGroups.get(gid)[0] === ei;
 
             return (
               <div key={ei} style={{
                 background: allDone ? "rgba(34,197,94,0.04)" : t.surface,
                 border: `1px solid ${allDone ? "rgba(34,197,94,0.2)" : t.border}`,
-                borderRadius: 14, padding: 20, marginBottom: 10, transition: "all 0.2s",
+                borderRadius: 14, padding: 20,
+                marginBottom: gid != null && !isFirstInGroup ? 0 : 10,
+                marginTop: gid != null && !isFirstInGroup ? -1 : 0,
+                borderTopLeftRadius: gid != null && !isFirstInGroup ? 0 : 14,
+                borderTopRightRadius: gid != null && !isFirstInGroup ? 0 : 14,
+                borderBottomLeftRadius: gid != null && ssGroups.get(gid)[ssGroups.get(gid).length - 1] !== ei ? 0 : 14,
+                borderBottomRightRadius: gid != null && ssGroups.get(gid)[ssGroups.get(gid).length - 1] !== ei ? 0 : 14,
+                transition: "all 0.2s",
               }}>
+                {/* Superset badge - show on first exercise in group */}
+                {isFirstInGroup && (
+                  <div style={{
+                    display: "inline-block",
+                    fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
+                    padding: "3px 8px", borderRadius: 6,
+                    background: "rgba(139,92,246,0.12)", color: "#8B5CF6",
+                    marginBottom: 10,
+                  }}>
+                    Superset
+                  </div>
+                )}
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14 }}>
                   <div>
                     <div style={{ fontSize: 17, fontWeight: 700, color: allDone ? "#22C55E" : t.text }}>{ex.name}</div>
