@@ -494,7 +494,13 @@ export function MuscleDiagram({ muscleVol, size = 160, config, isDayView = false
     }
 
     const color = goalPctColor(avg);
-    return { slug, styles: { fill: color } };
+    /* Opacity scales with volume contribution — core at 2 sets
+       looks fainter than chest at 12 sets on the same day */
+    const totalVol = muscles.reduce((s, m) => s + (muscleVol[m] || 0), 0);
+    const opacity = isDayView
+      ? Math.max(0.3, Math.min(totalVol / 10, 1))
+      : Math.max(0.3, Math.min(avg / 100, 1));
+    return { slug, styles: { fill: color, opacity } };
   }).filter(Boolean);
 
   const scale = size / 160;
