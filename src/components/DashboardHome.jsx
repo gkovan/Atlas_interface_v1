@@ -1,18 +1,22 @@
-import { useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../context/theme.js";
 import {
   weekMuscleVol,
   getWeekSets,
+  DAY_NAMES,
+  MO_NAMES,
 } from "../utils/helpers.js";
-import { loadProfile, loadWorkoutLogs } from "../utils/storage.js";
+import { loadProfile, loadWorkoutLogs, loadDismissedShifts, saveDismissedShifts } from "../utils/storage.js";
 import { getPersonalizedConfig } from "../utils/personalization-engine.js";
 import {
   getOverviewStats,
   getWeeklyVolumeTrend,
   getExerciseHistory,
   detectPRs,
+  detectMissedWorkouts,
 } from "../utils/progress-engine.js";
+import { shiftMissedWorkout } from "../utils/plan-engine.js";
 import { generateReport } from "../utils/intelligence-engine.js";
 import { generateInsights, CATEGORY } from "../utils/insights-engine.js";
 import { EXERCISES } from "../data/exercise-data.js";
@@ -25,13 +29,43 @@ import {
   cardStyle,
 } from "./shared.jsx";
 
-export default function DashboardHome({ plan, monthData }) {
+export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
   const t = useTheme();
   const navigate = useNavigate();
 
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
   const logs = useMemo(() => loadWorkoutLogs(), []);
+
+  // Missed workout detection
+  const [dismissedIds, setDismissedIds] = useState(() => loadDismissedShifts());
+  const missedWorkouts = useMemo(
+    () => detectMissedWorkouts(logs, monthData, plan.planId),
+    [logs, monthData, plan.planId],
+  );
+  const pendingShifts = missedWorkouts.filter(
+    m => !dismissedIds.includes(`${plan.planId}:${m.dayNum}`),
+  );
+
+  const handleAcceptShift = (missed) => {
+    if (!onMonthDataChange) return;
+    const { monthData: updated, shiftedTo } = shiftMissedWorkout(monthData, missed.weekIdx, missed.dayIdx);
+    if (shiftedTo) {
+      onMonthDataChange(updated);
+    }
+    // Mark as handled
+    const id = `${plan.planId}:${missed.dayNum}`;
+    const next = [...dismissedIds, id];
+    setDismissedIds(next);
+    saveDismissedShifts(next);
+  };
+
+  const handleDismissShift = (missed) => {
+    const id = `${plan.planId}:${missed.dayNum}`;
+    const next = [...dismissedIds, id];
+    setDismissedIds(next);
+    saveDismissedShifts(next);
+  };
 
   const stats = useMemo(
     () => getOverviewStats(logs, monthData, plan.planId),
@@ -138,6 +172,45 @@ export default function DashboardHome({ plan, monthData }) {
 
   return (
     <div style={{ maxWidth: 900, margin: "0 auto" }}>
+      {/* Missed workout shift suggestions */}
+      {pendingShifts.length > 0 && (
+        <div style={{ marginBottom: 16, display: "flex", flexDirection: "column", gap: 8 }}>
+          {pendingShifts.slice(0, 3).map((missed) => {
+            const d = new Date(missed.date);
+            const dateStr = `${DAY_NAMES[d.getDay()]}, ${MO_NAMES[d.getMonth()]} ${d.getDate()}`;
+            return (
+              <div key={missed.dayNum} style={{
+                ...cardStyle(t, { padding: 16 }),
+                borderLeft: "3px solid #F59E0B",
+              }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <div>
+                    <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>
+                      Missed: {missed.label}
+                    </div>
+                    <div style={{ fontSize: 11, color: t.textDim, marginTop: 2 }}>
+                      {dateStr} — Shift to next available rest day?
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
+                    <button onClick={() => handleDismissShift(missed)} style={{
+                      padding: "6px 12px", borderRadius: 6,
+                      border: `1px solid ${t.border}`, background: "transparent",
+                      color: t.textMuted, fontSize: 11, fontWeight: 600, cursor: "pointer",
+                    }}>Dismiss</button>
+                    <button onClick={() => handleAcceptShift(missed)} style={{
+                      padding: "6px 12px", borderRadius: 6,
+                      border: "none", background: "#F59E0B", color: "#000",
+                      fontSize: 11, fontWeight: 700, cursor: "pointer",
+                    }}>Shift</button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Today's Workout */}
       {isRestDay ? (
         <div style={{ marginBottom: 24 }}>

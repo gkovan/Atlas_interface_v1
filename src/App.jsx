@@ -303,7 +303,7 @@ export default function App() {
         } />
 
         <Route path="/dashboard" element={<DashboardLayout {...dashLayoutProps} />}>
-          <Route index element={<DashboardHome plan={plan} monthData={monthData} />} />
+          <Route index element={<DashboardHome plan={plan} monthData={monthData} onMonthDataChange={setMonthData} />} />
         </Route>
 
         <Route path="/plan" element={<DashboardLayout {...dashLayoutProps} />}>

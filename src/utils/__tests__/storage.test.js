@@ -16,11 +16,11 @@ describe("getWorkoutLogKey", () => {
 });
 
 describe("migrateLegacyWorkoutLog", () => {
-  it("migrates legacy key to scoped key", () => {
+  it("migrates legacy key to scoped key and removes legacy", () => {
     const logs = { "5": { "0_0": { w: 100, reps: 10 } } };
     const result = migrateLegacyWorkoutLog(5, "plan_abc", logs);
     expect(result["plan_abc:5"]).toEqual({ "0_0": { w: 100, reps: 10 } });
-    expect(result["5"]).toEqual({ "0_0": { w: 100, reps: 10 } }); // original preserved
+    expect(result["5"]).toBeUndefined(); // legacy key cleaned up
   });
 
   it("does not overwrite existing scoped key", () => {
@@ -36,6 +36,13 @@ describe("migrateLegacyWorkoutLog", () => {
     const logs = { "plan_abc:5": { "0_0": { w: 200, reps: 8 } } };
     const result = migrateLegacyWorkoutLog(5, "plan_abc", logs);
     expect(result).toEqual(logs);
+  });
+
+  it("does not mutate the original logs object", () => {
+    const logs = { "5": { "0_0": { w: 100, reps: 10 } } };
+    const result = migrateLegacyWorkoutLog(5, "plan_abc", logs);
+    expect(logs["5"]).toBeDefined(); // original untouched
+    expect(result).not.toBe(logs);
   });
 });
 

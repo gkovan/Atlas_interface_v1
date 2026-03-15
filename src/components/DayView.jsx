@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useTheme } from "../context/theme.js";
 import { EXERCISES } from "../data/exercise-data.js";
 import { PATTERN_COLORS, MUSCLE_COLORS, getDayPattern, getDaySets, getDayVol, DAY_NAMES, MO_NAMES } from "../utils/helpers.js";
 import { loadWorkoutLogs, saveWorkoutLogs, getWorkoutLogKey, migrateLegacyWorkoutLog, loadSessionMeta, saveSessionMeta, loadProfile } from "../utils/storage.js";
 import { getPersonalizedConfig } from "../utils/personalization-engine.js";
+import { getSupersetGroups } from "../utils/plan-engine.js";
 import { PatternBadge, cardStyle } from "./shared.jsx";
 import GymMode from "./GymMode.jsx";
 import WorkoutComplete from "./WorkoutComplete.jsx";
@@ -101,24 +102,36 @@ export default function DayView({ day, planId, onBack }) {
     return all[dayKey] || {};
   });
 
+  // Track dayKey changes to distinguish "load from nav" vs "save from user input"
+  const prevDayKeyRef = useRef(dayKey);
+  const skipSaveRef = useRef(true); // skip the initial mount save
+
+  // Load logs when navigating to a different day
   useEffect(() => {
-    const all = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
-    setLogged(all[dayKey] || {});
-    setSessionMeta(loadSessionMeta(dayKey));
-    setSessionActive(false);
+    if (prevDayKeyRef.current !== dayKey) {
+      prevDayKeyRef.current = dayKey;
+      skipSaveRef.current = true;
+      const all = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
+      setLogged(all[dayKey] || {});
+      setSessionMeta(loadSessionMeta(dayKey));
+      setSessionActive(false);
+    }
   }, [dayKey, day.dayNum, planId]);
 
-  // Persist whenever logged changes
+  // Persist whenever logged changes (but skip when change came from navigation load)
   useEffect(() => {
-    const migrated = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
-    const all = { ...migrated };
+    if (skipSaveRef.current) {
+      skipSaveRef.current = false;
+      return;
+    }
+    const all = loadWorkoutLogs();
     if (Object.keys(logged).length > 0) {
       all[dayKey] = logged;
     } else {
       delete all[dayKey];
     }
     saveWorkoutLogs(all);
-  }, [logged, dayKey, day.dayNum, planId]);
+  }, [logged, dayKey]);
 
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
@@ -404,32 +417,58 @@ export default function DayView({ day, planId, onBack }) {
 
       {/* Exercise cards */}
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {day.exercises.map((entry, ei) => {
-          const ex = EXERCISES[entry.exercise_id]; 
+        {(() => {
+          const ssGroups = getSupersetGroups(day.exercises);
+          const exToGroup = new Map();
+          ssGroups.forEach((indices, gid) => indices.forEach(idx => exToGroup.set(idx, gid)));
+          return day.exercises.map((entry, ei) => {
+          const ex = EXERCISES[entry.exercise_id];
           if (!ex) return null;
+          const gid = exToGroup.get(ei);
+          const isFirstInGroup = gid != null && ssGroups.get(gid)[0] === ei;
+          const isLastInGroup = gid == null || ssGroups.get(gid)[ssGroups.get(gid).length - 1] === ei;
           return (
-            <div 
-              key={ei} 
-              style={{ 
+            <div
+              key={ei}
+              style={{
                 background: t.surface,
                 border: `1px solid ${t.border}`,
                 borderRadius: 12,
                 boxShadow: t.shadow,
                 overflow: "hidden",
+                marginBottom: !isLastInGroup ? -12 : 0,
+                borderBottomLeftRadius: !isLastInGroup ? 0 : 12,
+                borderBottomRightRadius: !isLastInGroup ? 0 : 12,
+                borderTopLeftRadius: gid != null && !isFirstInGroup ? 0 : 12,
+                borderTopRightRadius: gid != null && !isFirstInGroup ? 0 : 12,
               }}
             >
+              {/* Superset badge */}
+              {isFirstInGroup && (
+                <div style={{
+                  padding: "8px 20px 0",
+                }}>
+                  <span style={{
+                    fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em",
+                    padding: "3px 8px", borderRadius: 6,
+                    background: "rgba(139,92,246,0.12)", color: "#8B5CF6",
+                  }}>
+                    Superset
+                  </span>
+                </div>
+              )}
               {/* Exercise header */}
-              <div style={{ 
+              <div style={{
                 padding: "16px 20px",
                 borderBottom: `1px solid ${t.border}`,
-                display: "flex", 
-                justifyContent: "space-between", 
+                display: "flex",
+                justifyContent: "space-between",
                 alignItems: "center",
               }}>
                 <div>
-                  <h3 style={{ 
-                    fontSize: 15, 
-                    fontWeight: 600, 
+                  <h3 style={{
+                    fontSize: 15,
+                    fontWeight: 600,
                     color: t.text,
                     margin: 0,
                     marginBottom: 8,
@@ -495,7 +534,8 @@ export default function DayView({ day, planId, onBack }) {
               </div>
             </div>
           );
-        })}
+        });
+        })()}
       </div>
     </div>
   );

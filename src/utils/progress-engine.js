@@ -213,7 +213,39 @@ export function getCompletionRate(logs, monthData, planId) {
   };
 }
 
-/* ── 7. Overview Stats ───────────────────────────────────────── */
+/* ── 7. Detect Missed Workouts ──────────────────────────────── */
+
+export function detectMissedWorkouts(logs, monthData, planId) {
+  const now = new Date();
+  now.setHours(0, 0, 0, 0);
+  const missed = [];
+
+  monthData.forEach((week, wi) => {
+    week.days.forEach((day, di) => {
+      if (day.isRest) return;
+      const dayDate = new Date(day.date);
+      dayDate.setHours(0, 0, 0, 0);
+      // Only check past days (not today or future)
+      if (dayDate >= now) return;
+      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayLog = logs[dayKey];
+      if (!dayLog || Object.keys(dayLog).length === 0) {
+        missed.push({
+          weekIdx: wi,
+          dayIdx: di,
+          dayNum: day.dayNum,
+          label: day.label,
+          date: day.date,
+          exercises: day.exercises,
+        });
+      }
+    });
+  });
+
+  return missed;
+}
+
+/* ── 8. Overview Stats ───────────────────────────────────────── */
 
 export function getOverviewStats(logs, monthData, planId) {
   const history = getWorkoutHistory(logs, monthData, planId);

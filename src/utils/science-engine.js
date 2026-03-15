@@ -90,9 +90,93 @@ function computePatternBalance(weekTemplate) {
   return { sets, ratio: Number.isFinite(ratio) ? Math.round(ratio * 100) / 100 : null, status, label };
 }
 
+// ── Muscle group spacing / recovery score ────────────────────
+// Penalizes when the same muscle is trained on consecutive days
+// or when training days for a muscle are bunched together instead of spread.
+function computeSpacingScore(weekTemplate) {
+  // Collect which day indices (0-6) each muscle is trained on
+  const muscleDays = {};
+  const effectiveSets = {};
+  weekTemplate.forEach((day, di) => {
+    if (day.isRest || !day.exercises || !day.exercises.length) return;
+    const dayMuscles = new Set();
+    day.exercises.forEach(entry => {
+      const exId = typeof entry === "string" ? entry : entry.id;
+      const sets = entry.setDetails ? entry.setDetails.length : 3;
+      const ex = EXERCISES[exId];
+      if (!ex) return;
+      ex.muscles.forEach(m => {
+        dayMuscles.add(m.name);
+        effectiveSets[m.name] = (effectiveSets[m.name] || 0) + sets * m.contribution;
+      });
+    });
+    dayMuscles.forEach(m => {
+      if (!muscleDays[m]) muscleDays[m] = [];
+      muscleDays[m].push(di);
+    });
+  });
+
+  const perMuscle = {};
+  let weightedSum = 0;
+  let totalWeight = 0;
+
+  Object.entries(muscleDays).forEach(([muscle, days]) => {
+    const freq = days.length;
+    if (freq <= 1) {
+      // Single-day training — no spacing issue
+      perMuscle[muscle] = { score: 100, frequency: freq, gaps: [] };
+      const w = effectiveSets[muscle] || 1;
+      weightedSum += 100 * w;
+      totalWeight += w;
+      return;
+    }
+
+    // Sort day indices and compute gaps (circular over 7 days)
+    const sorted = [...days].sort((a, b) => a - b);
+    const gaps = [];
+    for (let i = 1; i < sorted.length; i++) {
+      gaps.push(sorted[i] - sorted[i - 1]);
+    }
+    // Wrap-around gap (e.g., day 5 to day 1 of next week = 7 - 5 + 1 = 3)
+    gaps.push(7 - sorted[sorted.length - 1] + sorted[0]);
+
+    const idealGap = 7 / freq;
+    let totalDeviation = 0;
+    gaps.forEach(gap => {
+      totalDeviation += Math.abs(gap - idealGap) / idealGap;
+    });
+
+    // Score: 100 for perfect spacing, penalize for deviation
+    // Each unit of relative deviation costs 40 points
+    const score = Math.max(0, Math.round(100 - totalDeviation * 40));
+
+    perMuscle[muscle] = { score, frequency: freq, gaps };
+    const w = effectiveSets[muscle] || 1;
+    weightedSum += score * w;
+    totalWeight += w;
+  });
+
+  const overall = totalWeight > 0 ? Math.round(weightedSum / totalWeight) : 100;
+
+  // Detect consecutive same-muscle days (gap of 1)
+  const consecutiveMuscles = [];
+  Object.entries(muscleDays).forEach(([muscle, days]) => {
+    if (days.length < 2) return;
+    const sorted = [...days].sort((a, b) => a - b);
+    for (let i = 1; i < sorted.length; i++) {
+      if (sorted[i] - sorted[i - 1] === 1) {
+        consecutiveMuscles.push(muscle);
+        break;
+      }
+    }
+  });
+
+  return { overall, perMuscle, consecutiveMuscles };
+}
+
 // ── Beginner-facing alert messages ───────────────────────────
 // Never expose MEV/MAV/MRV terminology directly (ai-dev-contract §5).
-function generateAlerts({ goalPcts, patternBalance }) {
+function generateAlerts({ goalPcts, patternBalance, spacingScore }) {
   const alerts = [];
 
   // Volume gaps (below weekly minimum)
@@ -180,6 +264,22 @@ function generateAlerts({ goalPcts, patternBalance }) {
     });
   }
 
+  // Spacing alerts: consecutive same-muscle training days
+  if (spacingScore) {
+    spacingScore.consecutiveMuscles.forEach(muscle => {
+      const isPrimary = PRIMARY_MUSCLES.has(muscle);
+      alerts.push({
+        id: `spacing_${muscle.toLowerCase().replace(/[\s/]+/g, "_")}`,
+        type: "spacing",
+        severity: isPrimary ? "warning" : "info",
+        muscle,
+        isPrimary,
+        title: `Back-to-back ${muscle} days`,
+        message: `${muscle} is trained on consecutive days. Spacing sessions 48+ hours apart allows better recovery and growth.`,
+      });
+    });
+  }
+
   // Sort: critical → warning → info, primary muscles before secondary
   const severityOrder = { critical: 0, warning: 1, info: 2 };
   alerts.sort((a, b) => {
@@ -210,6 +310,7 @@ export function analyzePlan(weekTemplate) {
 
   const frequency = computeFrequency(weekTemplate);
   const patternBalance = computePatternBalance(weekTemplate);
+  const spacingScore = computeSpacingScore(weekTemplate);
 
   const gaps = Object.entries(goalPcts)
     .filter(([m, data]) => {
@@ -241,7 +342,7 @@ export function analyzePlan(weekTemplate) {
     }))
     .sort((a, b) => b.pct - a.pct);
 
-  const alerts = generateAlerts({ goalPcts, patternBalance });
+  const alerts = generateAlerts({ goalPcts, patternBalance, spacingScore });
 
   return {
     effectiveSets,   // { [muscle]: number }  — weighted effective sets/week
@@ -252,6 +353,7 @@ export function analyzePlan(weekTemplate) {
     excesses,        // muscles above recovery limit
     patternBalance,  // { sets, ratio, status, label }
     frequency,       // { [muscle]: daysPerWeek }
+    spacingScore,    // { overall: 0-100, perMuscle, consecutiveMuscles }
     alerts,          // [ { id, type, severity, title, message } ]
   };
 }

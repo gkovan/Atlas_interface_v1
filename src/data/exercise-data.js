@@ -1012,7 +1012,12 @@ export const EXERCISE_DEFAULTS = {
 // HELPER
 // ============================================================
 
-export function getExDefault(exId) {
+export function getExDefault(entry) {
+  // entry can be a string "exercise_id" or an object { id, supersetGroup? }
+  const exId = typeof entry === "string" ? entry : entry.id;
+  const supersetGroup = typeof entry === "object" ? (entry.supersetGroup ?? null) : null;
   const d = EXERCISE_DEFAULTS[exId] || { sets: 3, reps: 10, weight: 0 };
-  return { id: exId, setDetails: Array.from({ length: d.sets }, () => ({ reps: d.reps, weight: d.weight })) };
+  const result = { id: exId, setDetails: Array.from({ length: d.sets }, () => ({ reps: d.reps, weight: d.weight })) };
+  if (supersetGroup != null) result.supersetGroup = supersetGroup;
+  return result;
 }

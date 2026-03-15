@@ -104,7 +104,9 @@ export function migrateLegacyWorkoutLog(dayNum, planId, logs) {
   const legacyKey = String(dayNum);
   const scopedKey = getWorkoutLogKey(planId, dayNum);
   if (!logs[scopedKey] && logs[legacyKey]) {
-    return { ...logs, [scopedKey]: logs[legacyKey] };
+    const migrated = { ...logs, [scopedKey]: logs[legacyKey] };
+    delete migrated[legacyKey];
+    return migrated;
   }
   return logs;
 }
@@ -133,11 +135,14 @@ export function saveWorkoutHistory(history) {
  */
 export function archiveCurrentLogs(planId, splitName) {
   const logs = loadWorkoutLogs();
-  // Only archive logs that belong to this plan
+  // Separate this plan's logs from others
   const planLogs = {};
+  const remainingLogs = {};
   Object.entries(logs).forEach(([key, data]) => {
     if (key.startsWith(`${planId}:`)) {
       planLogs[key] = data;
+    } else {
+      remainingLogs[key] = data;
     }
   });
   if (Object.keys(planLogs).length === 0) return;
@@ -150,6 +155,8 @@ export function archiveCurrentLogs(planId, splitName) {
     logs: planLogs,
   });
   saveWorkoutHistory(history);
+  // Remove archived keys from active logs
+  saveWorkoutLogs(remainingLogs);
 }
 
 /* ── Session Metadata ─────────────────────────────────────────── */
@@ -255,6 +262,45 @@ export function saveTheme(mode) {
       .eq("id", uid)
       .then(({ error }) => { if (error) console.warn("[atlas] cloud sync theme:", error.message); });
   }
+}
+
+/* ── Dismissed Shifts (skip re-prompting for declined reschedules) ── */
+
+const DISMISSED_KEY = `${PREFIX}dismissed_shifts`;
+
+export function loadDismissedShifts() {
+  try {
+    const raw = localStorage.getItem(DISMISSED_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveDismissedShifts(shifts) {
+  try {
+    localStorage.setItem(DISMISSED_KEY, JSON.stringify(shifts));
+  } catch { /* */ }
+}
+
+/* ── Time Off ────────────────────────────────────────────────── */
+
+const TIMEOFF_KEY = `${PREFIX}timeoff`;
+
+export function loadTimeOff() {
+  try {
+    const raw = localStorage.getItem(TIMEOFF_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTimeOff(ranges) {
+  try {
+    localStorage.setItem(TIMEOFF_KEY, JSON.stringify(ranges));
+  } catch { /* */ }
+  cloudUpsert("time_off", { data: ranges });
 }
 
 /* ── Demo Mode ───────────────────────────────────────────────── */

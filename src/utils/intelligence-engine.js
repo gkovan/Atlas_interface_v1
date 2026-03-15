@@ -30,8 +30,13 @@ const STRENGTH_THRESHOLDS = getStrengthTrendThresholds();
 // ── Readiness score: how well-designed is the plan + how consistently executed ──
 
 function computeReadinessScore(planAnalysis, completion, weeklyTrend) {
-  // Plan quality: 0–100 from science-engine overall score
-  const planScore = planAnalysis.overallScore;
+  // Plan quality: 0–100 from science-engine overall score, adjusted for spacing
+  const rawPlanScore = planAnalysis.overallScore;
+  const spacingScore = planAnalysis.spacingScore?.overall ?? 100;
+  // Spacing accounts for 25% of plan quality (only when plan has exercises)
+  const planScore = rawPlanScore > 0
+    ? Math.round(rawPlanScore * 0.75 + spacingScore * 0.25)
+    : 0;
 
   // Execution quality: completion rate 0–100
   const executionScore = completion.pct;
