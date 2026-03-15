@@ -130,7 +130,7 @@ describe("getVolumeZone", () => {
 describe("getZoneColor / getZoneText", () => {
   it("maps zones to colors", () => {
     expect(getZoneColor("below")).toBe("#EF4444");
-    expect(getZoneColor("productive")).toBe("#3DDC84");
+    expect(getZoneColor("productive")).toBe("#22C55E");
   });
 
   it("maps zones to text", () => {
@@ -140,20 +140,15 @@ describe("getZoneColor / getZoneText", () => {
 });
 
 describe("goalPctColor", () => {
-  it("returns green for >= 95%", () => {
-    expect(goalPctColor(100)).toBe("#3DDC84");
+  it("returns green for >= 80%", () => {
+    expect(goalPctColor(100)).toBe("#22C55E");
+    expect(goalPctColor(80)).toBe("#22C55E");
   });
 
-  it("returns yellow for >= 75%", () => {
-    expect(goalPctColor(80)).toBe("#FBBF24");
-  });
-
-  it("returns orange for >= 50%", () => {
-    expect(goalPctColor(60)).toBe("#FF8A50");
-  });
-
-  it("returns red for < 50%", () => {
+  it("returns red for < 80%", () => {
+    expect(goalPctColor(79)).toBe("#EF4444");
     expect(goalPctColor(30)).toBe("#EF4444");
+    expect(goalPctColor(0)).toBe("#EF4444");
   });
 });
 

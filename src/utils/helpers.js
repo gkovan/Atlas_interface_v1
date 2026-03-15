@@ -72,10 +72,7 @@ export function getZoneText(zone) {
 }
 
 export function goalPctColor(pct) {
-  if (pct >= 95) return "#22C55E";
-  if (pct >= 75) return "#F59E0B";
-  if (pct >= 50) return "#FF8A50";
-  return "#EF4444";
+  return pct >= 80 ? "#22C55E" : "#EF4444";
 }
 
 export function calcGoalPcts(muscleVol) {

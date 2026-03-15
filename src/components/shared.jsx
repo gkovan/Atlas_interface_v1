@@ -102,7 +102,7 @@ export function GoalRing({ pct, size = 80, strokeWidth = 6, label, sublabel, goa
   const circ = 2 * Math.PI * r;
   const capped = Math.min(pct, 100);
   const offset = circ - (capped / 100) * circ;
-  const ringColor = pct >= 70 ? "#22C55E" : pct >= 40 ? "#F59E0B" : "#EF4444";
+  const ringColor = goalPctColor(pct);
   const hasBreakdown = goalBreakdown || readinessBreakdown;
   return (
     <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4, position: "relative" }}>
@@ -447,7 +447,7 @@ export function SectionLabel({ children }) {
   );
 }
 
-export function MuscleDiagram({ muscleVol, size = 160, config }) {
+export function MuscleDiagram({ muscleVol, size = 160, config, isDayView = false }) {
   const [view, setView] = useState("front");
   const t = useTheme();
   const goals = config
@@ -486,10 +486,15 @@ export function MuscleDiagram({ muscleVol, size = 160, config }) {
     }
 
     const avg = Math.round(pcts.reduce((s, p) => s + p, 0) / pcts.length);
-    const color = goalPctColor(avg);
-    const opacity = Math.max(0.25, Math.min(avg / 100, 1));
 
-    return { slug, styles: { fill: color, opacity } };
+    /* Day view: muscles not trained this session stay neutral */
+    const hasVolume = muscles.some((m) => muscleVol[m] > 0);
+    if (isDayView && !hasVolume) {
+      return { slug, styles: { fill: t.surface3 } };
+    }
+
+    const color = goalPctColor(avg);
+    return { slug, styles: { fill: color } };
   }).filter(Boolean);
 
   const scale = size / 160;

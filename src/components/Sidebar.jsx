@@ -139,7 +139,7 @@ export default function Sidebar({ weekIdx, viewLevel, curWeek, curDay, plan }) {
 
         <SidebarCard t={t}>
           <div style={{ display: "flex", alignItems: "center", gap: 16 }}>
-            <MuscleDiagram muscleVol={dayMuscVol} size={100} config={config} />
+            <MuscleDiagram muscleVol={dayMuscVol} size={100} config={config} isDayView />
             <div style={{ flex: 1 }}>
               <GoalRing pct={wkOverall} size={64} strokeWidth={4} label="Week So Far"
                 goalBreakdown={sortByTierThenPct(Object.entries(wkGoals).filter(([,d]) => d.eff > 0)).map(([m, d]) => ({ name: m, pct: d.pct, tier: d.tier }))} />
