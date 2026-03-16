@@ -97,7 +97,7 @@ function SetPill({ set, idx, logged, accentColor }) {
   );
 }
 
-export default function DayView({ day, planId, onBack }) {
+export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   const t = useTheme();
   const dayKey = getWorkoutLogKey(planId, day.dayNum);
 
@@ -249,15 +249,37 @@ export default function DayView({ day, planId, onBack }) {
       }}>
         <div>
           <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
-            <h2 style={{ 
-              fontSize: 28, 
-              fontWeight: 600, 
+            {onPrevDay && (
+              <button onClick={onPrevDay} style={{
+                width: 32, height: 32, borderRadius: 8, border: `1px solid ${t.border}`,
+                background: t.surface, cursor: "pointer", display: "flex", alignItems: "center",
+                justifyContent: "center", color: t.textMuted, flexShrink: 0,
+              }}>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M10 12L6 8L10 4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            )}
+            <h2 style={{
+              fontSize: 28,
+              fontWeight: 600,
               color: t.text,
               letterSpacing: -0.5,
               margin: 0,
             }}>
               {day.label}
             </h2>
+            {onNextDay && (
+              <button onClick={onNextDay} style={{
+                width: 32, height: 32, borderRadius: 8, border: `1px solid ${t.border}`,
+                background: t.surface, cursor: "pointer", display: "flex", alignItems: "center",
+                justifyContent: "center", color: t.textMuted, flexShrink: 0,
+              }}>
+                <svg width="14" height="14" viewBox="0 0 16 16" fill="none">
+                  <path d="M6 4L10 8L6 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+                </svg>
+              </button>
+            )}
             {pat && (
               <span style={{
                 fontSize: 11,
