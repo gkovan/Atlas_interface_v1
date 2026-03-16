@@ -508,48 +508,58 @@ export default function DayView({ day, planId, onBack }) {
                   </div>
                 )}
 
-                {/* Zippered grid */}
-                <div style={{ padding: 16, overflowX: "auto" }}>
-                  <div style={{
-                    display: "grid",
-                    gridTemplateColumns: `auto ${Array.from({ length: zipperedCount * 2 }, () => "auto").join(" ")} auto`,
-                    gridTemplateRows: "auto auto",
-                    gap: "6px 4px",
-                    alignItems: "center",
-                  }}>
-                    {groupExercises.map((g, gi) => {
-                      const isA = gi === 0;
-                      const row = gi + 1;
-                      return [
-                        /* Exercise label */
-                        <div key={`label-${g.idx}`} style={{
-                          gridRow: row, gridColumn: isA ? 1 : zipperedCount * 2 + 2,
-                          display: "flex", alignItems: isA ? "flex-end" : "flex-start", gap: 6,
-                          flexDirection: "column",
-                          padding: isA ? "0 8px 0 0" : "0 0 0 8px",
-                          whiteSpace: "nowrap",
-                        }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                            <span style={{ width: 18, height: 18, borderRadius: 5, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 10, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
-                            <span style={{ fontSize: 12, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
-                          </div>
-                        </div>,
-                        /* Set pills in alternating columns */
-                        ...Array.from({ length: zipperedCount }, (_, zi) => {
-                          const si = standaloneCount + zi;
-                          if (si >= g.entry.sets.length) return null;
-                          const key = `${g.idx}_${si}`;
-                          // A goes in odd data columns (2,4,6...), B in even (3,5,7...)
-                          const col = isA ? (zi * 2 + 2) : (zi * 2 + 3);
-                          return (
-                            <div key={key} style={{ gridRow: row, gridColumn: col }}>
-                              <SetPill set={g.entry.sets[si]} idx={si} logged={logged[key]} />
+                {/* Zippered rows with labels top/bottom */}
+                <div style={{ padding: 16, overflowX: "auto", display: "flex", flexDirection: "column", gap: 6 }}>
+                  {groupExercises.map((g, gi) => {
+                    const isFirst = gi === 0;
+                    const isLast = gi === groupExercises.length - 1;
+                    const offset = gi * 40;
+                    return (
+                      <div key={g.idx} style={{ marginLeft: offset }}>
+                        {/* Label above for first / even-indexed exercises */}
+                        {gi % 2 === 0 && (
+                          <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                            <span style={{ width: 20, height: 20, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                            <span style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
+                            <div style={{ display: "flex", gap: 4, marginLeft: 4 }}>
+                              {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
+                                const tier = config.muscleTiers[m.name];
+                                return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
+                              })}
                             </div>
-                          );
-                        }),
-                      ];
-                    })}
-                  </div>
+                          </div>
+                        )}
+                        {/* Outlined pill container */}
+                        <div style={{
+                          border: `1px solid ${g.color}30`,
+                          borderRadius: 10,
+                          padding: "8px 10px",
+                          background: `${g.color}04`,
+                          display: "flex", gap: 8, flexWrap: "wrap",
+                        }}>
+                          {Array.from({ length: zipperedCount }, (_, zi) => {
+                            const si = standaloneCount + zi;
+                            if (si >= g.entry.sets.length) return null;
+                            const key = `${g.idx}_${si}`;
+                            return <SetPill key={key} set={g.entry.sets[si]} idx={si} logged={logged[key]} />;
+                          })}
+                        </div>
+                        {/* Label below for odd-indexed exercises */}
+                        {gi % 2 === 1 && (
+                          <div style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 8, marginTop: 6 }}>
+                            <div style={{ display: "flex", gap: 4, marginRight: 4 }}>
+                              {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
+                                const tier = config.muscleTiers[m.name];
+                                return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
+                              })}
+                            </div>
+                            <span style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
+                            <span style={{ width: 20, height: 20, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
             );
