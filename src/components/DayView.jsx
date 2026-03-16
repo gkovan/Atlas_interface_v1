@@ -473,54 +473,83 @@ export default function DayView({ day, planId, onBack }) {
             const maxSets = Math.max(...groupExercises.map(g => g.entry.sets.length));
             const supersetStart = Math.max(...groupExercises.map(g => g.startSet));
 
+            // Separate standalone sets (before supersetStart) from zippered sets
+            const standaloneCount = supersetStart; // sets before zipper kicks in
+            const zipperedCount = maxSets - standaloneCount;
+
             return (
               <div key={`ss-${gid}`} style={{ background: t.surface, border: `1px solid ${t.border}`, borderLeft: "3px solid #8B5CF6", borderRadius: 12, boxShadow: t.shadow, overflow: "hidden" }}>
-                {/* Superset header */}
-                <div style={{ padding: "16px 20px", borderBottom: `1px solid ${t.border}` }}>
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
-                    <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", padding: "3px 8px", borderRadius: 6, background: "rgba(139,92,246,0.12)", color: "#8B5CF6" }}>Superset</span>
-                  </div>
-                  {groupExercises.map(g => (
-                    <div key={g.idx} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
-                      <span style={{ width: 20, height: 20, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
-                      <span style={{ fontSize: 11, color: t.textDim, marginLeft: "auto" }}>{g.entry.sets.length} sets</span>
-                    </div>
-                  ))}
+                {/* Superset badge */}
+                <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", gap: 8 }}>
+                  <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", padding: "3px 8px", borderRadius: 6, background: "rgba(139,92,246,0.12)", color: "#8B5CF6" }}>Superset</span>
                 </div>
-                {/* Zippered sets */}
-                <div style={{ padding: 16 }}>
-                  {Array.from({ length: maxSets }, (_, si) => {
-                    const showDivider = si === supersetStart && supersetStart > 0;
-                    return (
-                      <div key={si}>
-                        {showDivider && (
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0", opacity: 0.5 }}>
-                            <div style={{ flex: 1, height: 1, background: t.border }} />
-                            <span style={{ fontSize: 9, color: "#8B5CF6", fontWeight: 600, textTransform: "uppercase" }}>Superset starts</span>
-                            <div style={{ flex: 1, height: 1, background: t.border }} />
-                          </div>
-                        )}
-                        {si >= supersetStart && groupExercises.length > 1 && (
-                          <div style={{ fontSize: 9, color: t.textDim, fontWeight: 600, marginTop: si > supersetStart ? 6 : 0, marginBottom: 2, textTransform: "uppercase", letterSpacing: "0.05em" }}>
-                            Round {si - supersetStart + 1}
-                          </div>
-                        )}
-                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 4 }}>
-                          {groupExercises.map(g => {
-                            if (si >= g.entry.sets.length) return null;
-                            const key = `${g.idx}_${si}`;
-                            return (
-                              <div key={key} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                                <span style={{ width: 16, height: 16, borderRadius: 4, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 8, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
-                                <SetPill set={g.entry.sets[si]} idx={si} logged={logged[key]} />
-                              </div>
-                            );
-                          })}
+
+                {/* Standalone sets before superset starts */}
+                {standaloneCount > 0 && (
+                  <div style={{ padding: "12px 16px 0" }}>
+                    {groupExercises.map(g => (
+                      <div key={g.idx} style={{ marginBottom: 10 }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                          <span style={{ width: 20, height: 20, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                          <span style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", paddingLeft: 28 }}>
+                          {Array.from({ length: Math.min(standaloneCount, g.entry.sets.length) }, (_, si) => (
+                            <SetPill key={si} set={g.entry.sets[si]} idx={si} logged={logged[`${g.idx}_${si}`]} />
+                          ))}
                         </div>
                       </div>
-                    );
-                  })}
+                    ))}
+                    <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 0 4px", opacity: 0.5 }}>
+                      <div style={{ flex: 1, height: 1, background: t.border }} />
+                      <span style={{ fontSize: 9, color: "#8B5CF6", fontWeight: 600, textTransform: "uppercase" }}>Superset starts</span>
+                      <div style={{ flex: 1, height: 1, background: t.border }} />
+                    </div>
+                  </div>
+                )}
+
+                {/* Zippered grid */}
+                <div style={{ padding: 16, overflowX: "auto" }}>
+                  <div style={{
+                    display: "grid",
+                    gridTemplateColumns: `auto ${Array.from({ length: zipperedCount * 2 }, () => "auto").join(" ")} auto`,
+                    gridTemplateRows: "auto auto",
+                    gap: "6px 4px",
+                    alignItems: "center",
+                  }}>
+                    {groupExercises.map((g, gi) => {
+                      const isA = gi === 0;
+                      const row = gi + 1;
+                      return [
+                        /* Exercise label */
+                        <div key={`label-${g.idx}`} style={{
+                          gridRow: row, gridColumn: isA ? 1 : zipperedCount * 2 + 2,
+                          display: "flex", alignItems: isA ? "flex-end" : "flex-start", gap: 6,
+                          flexDirection: "column",
+                          padding: isA ? "0 8px 0 0" : "0 0 0 8px",
+                          whiteSpace: "nowrap",
+                        }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ width: 18, height: 18, borderRadius: 5, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 10, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                            <span style={{ fontSize: 12, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
+                          </div>
+                        </div>,
+                        /* Set pills in alternating columns */
+                        ...Array.from({ length: zipperedCount }, (_, zi) => {
+                          const si = standaloneCount + zi;
+                          if (si >= g.entry.sets.length) return null;
+                          const key = `${g.idx}_${si}`;
+                          // A goes in odd data columns (2,4,6...), B in even (3,5,7...)
+                          const col = isA ? (zi * 2 + 2) : (zi * 2 + 3);
+                          return (
+                            <div key={key} style={{ gridRow: row, gridColumn: col }}>
+                              <SetPill set={g.entry.sets[si]} idx={si} logged={logged[key]} />
+                            </div>
+                          );
+                        }),
+                      ];
+                    })}
+                  </div>
                 </div>
               </div>
             );
