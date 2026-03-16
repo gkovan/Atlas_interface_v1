@@ -497,11 +497,13 @@ export default function DayView({ day, planId, onBack }) {
 
                 {/* A title (top) */}
                 {(() => { const g = groupExercises[0]; return (
-                  <div style={{ margin: "0 12px", borderLeft: `3px solid ${g.color}`, borderRadius: 8, background: `${g.color}10`, padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
-                      <h3 style={{ fontSize: 15, fontWeight: 600, color: t.text, margin: 0 }}>{g.ex?.name || g.entry.exercise_id}</h3>
-                      <div style={{ display: "flex", gap: 4, marginLeft: 4 }}>
+                  <div style={{ borderLeft: `3px solid ${g.color}`, background: `${g.color}10`, padding: "16px 20px", borderBottom: `1px solid ${t.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                        <span style={{ width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                        <h3 style={{ fontSize: 15, fontWeight: 600, color: t.text, margin: 0 }}>{g.ex?.name || g.entry.exercise_id}</h3>
+                      </div>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginLeft: 30 }}>
                         {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
                           const tier = config.muscleTiers[m.name];
                           return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
@@ -521,11 +523,13 @@ export default function DayView({ day, planId, onBack }) {
 
                 {/* B title (bottom) */}
                 {groupExercises.slice(1).map(g => (
-                  <div key={g.letter} style={{ margin: "0 12px 12px", borderLeft: `3px solid ${g.color}`, borderRadius: 8, background: `${g.color}10`, padding: "10px 14px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
-                      <h3 style={{ fontSize: 15, fontWeight: 600, color: t.text, margin: 0 }}>{g.ex?.name || g.entry.exercise_id}</h3>
-                      <div style={{ display: "flex", gap: 4, marginLeft: 4 }}>
+                  <div key={g.letter} style={{ borderLeft: `3px solid ${g.color}`, background: `${g.color}10`, padding: "16px 20px", borderTop: `1px solid ${t.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                        <span style={{ width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                        <h3 style={{ fontSize: 15, fontWeight: 600, color: t.text, margin: 0 }}>{g.ex?.name || g.entry.exercise_id}</h3>
+                      </div>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginLeft: 30 }}>
                         {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
                           const tier = config.muscleTiers[m.name];
                           return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
