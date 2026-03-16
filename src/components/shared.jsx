@@ -504,7 +504,7 @@ export function MuscleDiagram({ muscleVol, size = 160, config, isDayView = false
       <Body
         data={bodyData}
         side={view}
-        gender="male"
+        gender={config?.sex === "female" ? "female" : "male"}
         scale={scale}
         border={t.borderLight}
         defaultFill={t.surface3}
