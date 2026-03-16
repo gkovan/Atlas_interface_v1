@@ -467,80 +467,69 @@ export default function DayView({ day, planId, onBack }) {
               const exData = EXERCISES[e.exercise_id];
               const color = SS_COLORS[gi % SS_COLORS.length];
               const letter = String.fromCharCode(65 + gi);
-              const startSet = (e.supersetStartSet || 1) - 1;
-              return { idx, entry: e, ex: exData, color, letter, startSet };
+              return { idx, entry: e, ex: exData, color, letter };
             });
-            const maxSets = Math.max(...groupExercises.map(g => g.entry.sets.length));
-            const supersetStart = Math.max(...groupExercises.map(g => g.startSet));
-
-            // Separate standalone sets (before supersetStart) from zippered sets
-            const standaloneCount = supersetStart; // sets before zipper kicks in
-            const zipperedCount = maxSets - standaloneCount;
-
-            // Build interleaved timeline of sets
-            const timelineSets = [];
-            // Standalone sets first (before superset kicks in)
-            for (let si = 0; si < standaloneCount; si++) {
-              groupExercises.forEach(g => {
-                if (si < g.entry.sets.length)
-                  timelineSets.push({ g, si });
-              });
-            }
-            // Zippered (interleaved) sets
-            for (let zi = 0; zi < zipperedCount; zi++) {
-              groupExercises.forEach(g => {
-                const si = standaloneCount + zi;
-                if (si < g.entry.sets.length)
-                  timelineSets.push({ g, si });
-              });
-            }
 
             return (
-              <div key={`ss-${gid}`} style={{ background: t.surface, border: `1px solid ${t.border}`, borderLeft: "3px solid #8B5CF6", borderRadius: 12, boxShadow: t.shadow, overflow: "hidden" }}>
+              <div key={`ss-${gid}`} style={{ background: t.surface, border: `1px solid ${t.border}`, borderRadius: 12, boxShadow: t.shadow, overflow: "hidden" }}>
                 {/* Superset badge */}
-                <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, display: "flex", alignItems: "center", gap: 8 }}>
+                <div style={{ padding: "10px 16px", display: "flex", alignItems: "center", gap: 8 }}>
                   <span style={{ fontSize: 9, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", padding: "3px 8px", borderRadius: 6, background: "rgba(139,92,246,0.12)", color: "#8B5CF6" }}>Superset</span>
                 </div>
 
-                {/* Exercise legend */}
-                <div style={{ padding: "12px 16px 4px", display: "flex", flexDirection: "column", gap: 8 }}>
-                  {groupExercises.map(g => (
-                    <div key={g.idx} style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                      <span style={{ width: 20, height: 20, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
-                      <span style={{ fontSize: 14, fontWeight: 600, color: t.text }}>{g.ex?.name || g.entry.exercise_id}</span>
-                      <div style={{ display: "flex", gap: 4, marginLeft: 4 }}>
-                        {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
-                          const tier = config.muscleTiers[m.name];
-                          return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
-                        })}
+                {/* Exercise A — info on top, sets on bottom (normal layout) */}
+                {groupExercises[0] && (() => {
+                  const g = groupExercises[0];
+                  return (
+                    <div style={{ borderLeft: `3px solid ${g.color}`, margin: "0 12px", borderRadius: 10, background: `${g.color}06`, overflow: "hidden" }}>
+                      <div style={{ padding: "12px 16px", borderBottom: `1px solid ${t.border}`, display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                          <h3 style={{ fontSize: 15, fontWeight: 600, color: t.text, margin: 0 }}>{g.ex?.name || g.entry.exercise_id}</h3>
+                          <div style={{ display: "flex", gap: 4, marginLeft: 4 }}>
+                            {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
+                              const tier = config.muscleTiers[m.name];
+                              return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
+                            })}
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 12, color: t.textDim, fontWeight: 500 }}>{g.entry.sets.length} sets</span>
+                      </div>
+                      <div style={{ padding: "10px 16px" }}>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          {g.entry.sets.map((s, si) => <SetPill key={si} set={s} idx={si} logged={logged[`${g.idx}_${si}`]} />)}
+                        </div>
                       </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })()}
 
-                {/* Standalone divider */}
-                {standaloneCount > 0 && (
-                  <div style={{ display: "flex", alignItems: "center", gap: 8, margin: "8px 16px 0", opacity: 0.5 }}>
-                    <div style={{ flex: 1, height: 1, background: t.border }} />
-                    <span style={{ fontSize: 9, color: "#8B5CF6", fontWeight: 600, textTransform: "uppercase" }}>Superset starts</span>
-                    <div style={{ flex: 1, height: 1, background: t.border }} />
-                  </div>
-                )}
-
-                {/* Interleaved timeline */}
-                <div style={{ display: "flex", gap: 8, flexWrap: "wrap", padding: 16 }}>
-                  {timelineSets.map(({ g, si }, i) => (
-                    <div key={i} style={{
-                      borderLeft: `3px solid ${g.color}`,
-                      borderRadius: 8,
-                      background: `${g.color}08`,
-                      paddingLeft: 2,
-                    }}>
-                      <div style={{ fontSize: 9, fontWeight: 800, color: g.color, textAlign: "center", paddingTop: 4 }}>{g.letter}</div>
-                      <SetPill set={g.entry.sets[si]} idx={si} logged={logged[`${g.idx}_${si}`]} />
+                {/* Exercise B — sets on top, info on bottom (flipped layout) */}
+                {groupExercises[1] && (() => {
+                  const g = groupExercises[1];
+                  return (
+                    <div style={{ borderLeft: `3px solid ${g.color}`, margin: "8px 12px 12px", borderRadius: 10, background: `${g.color}06`, overflow: "hidden" }}>
+                      <div style={{ padding: "10px 16px", borderBottom: `1px solid ${t.border}` }}>
+                        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                          {g.entry.sets.map((s, si) => <SetPill key={si} set={s} idx={si} logged={logged[`${g.idx}_${si}`]} />)}
+                        </div>
+                      </div>
+                      <div style={{ padding: "12px 16px", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                          <span style={{ width: 22, height: 22, borderRadius: 6, display: "flex", alignItems: "center", justifyContent: "center", background: `${g.color}20`, color: g.color, fontSize: 12, fontWeight: 800, flexShrink: 0 }}>{g.letter}</span>
+                          <h3 style={{ fontSize: 15, fontWeight: 600, color: t.text, margin: 0 }}>{g.ex?.name || g.entry.exercise_id}</h3>
+                          <div style={{ display: "flex", gap: 4, marginLeft: 4 }}>
+                            {g.ex?.muscles.filter(m => m.role === "direct").map(m => {
+                              const tier = config.muscleTiers[m.name];
+                              return <span key={m.name} style={{ fontSize: 11, padding: "3px 8px", borderRadius: 4, background: tier === "priority" ? "rgba(34,197,94,0.08)" : t.surface2, color: tier === "priority" ? "#22C55E" : t.textMuted, fontWeight: tier === "priority" ? 600 : 500 }}>{m.name}</span>;
+                            })}
+                          </div>
+                        </div>
+                        <span style={{ fontSize: 12, color: t.textDim, fontWeight: 500 }}>{g.entry.sets.length} sets</span>
+                      </div>
                     </div>
-                  ))}
-                </div>
+                  );
+                })()}
               </div>
             );
           });
