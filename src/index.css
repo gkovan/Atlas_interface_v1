@@ -142,3 +142,69 @@
 .animate-slide-up {
   animation: slideUp 0.3s ease-out;
 }
+
+/* ── Mobile-specific styles ────────────────────────────────── */
+
+/* Safe area insets for notched devices (iPhone X+) */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --mobile-nav-height: 64px;
+}
+
+/* Prevent body scroll bounce on iOS */
+html {
+  overflow: hidden;
+  height: 100%;
+}
+
+body {
+  overflow: auto;
+  height: 100%;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Bottom nav spacer — only applied on mobile via JS class */
+body.has-mobile-nav {
+  padding-bottom: calc(var(--mobile-nav-height) + var(--safe-bottom));
+}
+
+/* Touch action improvements */
+@media (max-width: 768px) {
+  button, a, [role="button"] {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Prevent text selection on interactive elements */
+  button, [role="button"] {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  /* Ensure minimum tap target size */
+  button:not([data-compact]) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Hide desktop scrollbar on mobile */
+  ::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Smooth scroll for content areas */
+  .mobile-scroll {
+    -webkit-overflow-scrolling: touch;
+    scroll-behavior: smooth;
+  }
+}
+
+/* Hide on mobile / desktop utility classes */
+@media (max-width: 768px) {
+  .desktop-only { display: none !important; }
+}
+@media (min-width: 769px) {
+  .mobile-only { display: none !important; }
+}

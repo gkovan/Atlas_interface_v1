@@ -4,6 +4,7 @@ import { EXERCISES } from "../data/exercise-data.js";
 import { DAY_NAMES, MO_NAMES, PATTERN_COLORS, MUSCLE_COLORS, getDayPattern, getDaySets, getWeekSets, weekMuscleVol, calcPersonalizedGoalPcts, personalizedOverallGoalPct, goalPctColor } from "../utils/helpers.js";
 import { loadProfile, loadWorkoutLogs } from "../utils/storage.js";
 import { getPersonalizedConfig } from "../utils/personalization-engine.js";
+import { useIsMobile } from "../hooks/useIsMobile.js";
 import { PatternBadge, cardStyle } from "./shared.jsx";
 
 const REST_DAY_TIPS = [
@@ -18,6 +19,7 @@ const REST_DAY_TIPS = [
 
 export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }) {
   const t = useTheme();
+  const isMobile = useIsMobile();
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -58,7 +60,7 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
       </button>
 
       {/* Week header */}
-      <div style={{ marginBottom: 32 }}>
+      <div style={{ marginBottom: isMobile ? 20 : 32 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
           {onPrevWeek && (
             <button onClick={onPrevWeek} style={{
@@ -72,7 +74,7 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
             </button>
           )}
           <h2 style={{
-            fontSize: 28,
+            fontSize: isMobile ? 22 : 28,
             fontWeight: 600,
             color: t.text,
             letterSpacing: -0.5,
@@ -92,12 +94,13 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
             </button>
           )}
         </div>
-        <div style={{ 
-          display: "flex", 
-          gap: 16, 
-          fontSize: 14, 
+        <div style={{
+          display: "flex",
+          gap: isMobile ? 8 : 16,
+          fontSize: isMobile ? 12 : 14,
           color: t.textDim,
           alignItems: "center",
+          flexWrap: "wrap",
         }}>
           <span style={{ fontWeight: 500 }}>{getWeekSets(week)} total sets</span>
           <span style={{ color: t.border }}>|</span>
@@ -112,12 +115,13 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
         </div>
       </div>
 
-      {/* 7-day grid */}
-      <div style={{ 
-        display: "grid", 
-        gridTemplateColumns: "repeat(7, 1fr)", 
-        gap: 10, 
-        marginBottom: 36,
+      {/* 7-day grid (desktop) / vertical list (mobile) */}
+      <div style={{
+        display: isMobile ? "flex" : "grid",
+        flexDirection: isMobile ? "column" : undefined,
+        gridTemplateColumns: isMobile ? undefined : "repeat(7, 1fr)",
+        gap: isMobile ? 8 : 10,
+        marginBottom: isMobile ? 24 : 36,
       }}>
         {week.days.map((day, di) => {
           const pat = getDayPattern(day);
@@ -132,7 +136,20 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
             <button
               key={di}
               onClick={() => !isRest && onDay(di)}
-              style={{
+              style={isMobile ? {
+                display: "flex",
+                alignItems: "center",
+                gap: 12,
+                padding: "14px 14px",
+                background: isToday ? (t.surface3 || t.surface2) : t.surface,
+                border: isToday ? `2px solid ${t.colors?.primary || "#6366F1"}` : `1px solid ${t.border}`,
+                borderRadius: 10,
+                cursor: isRest ? "default" : "pointer",
+                opacity: dimmed && !isToday ? 0.5 : 1,
+                textAlign: "left",
+                width: "100%",
+                transition: "all 0.15s ease",
+              } : {
                 background: isToday ? (t.surface3 || t.surface2) : dimmed ? t.surface2 : t.surface,
                 border: isToday ? `2px solid ${t.colors?.primary || "#6366F1"}` : `1px solid ${t.border}`,
                 borderRadius: 12,
@@ -147,111 +164,54 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
                 flexDirection: "column",
               }}
               onMouseEnter={(e) => {
-                if (!isRest) {
+                if (!isRest && !isMobile) {
                   e.currentTarget.style.transform = "translateY(-2px)";
                   e.currentTarget.style.boxShadow = t.shadowLg;
                 }
               }}
               onMouseLeave={(e) => {
-                if (!isRest) {
+                if (!isRest && !isMobile) {
                   e.currentTarget.style.transform = "translateY(0)";
                   e.currentTarget.style.boxShadow = isToday ? `0 0 0 1px ${t.colors?.primary || "#6366F1"}22` : dimmed ? "none" : t.shadow;
                 }
               }}
             >
-              <span style={{ 
-                fontSize: 11, 
-                color: t.textDim, 
-                marginBottom: 6,
-                fontWeight: 500,
-              }}>
-                {DAY_NAMES[day.date.getDay()]}
-              </span>
-              <span style={{ 
-                fontSize: 10, 
-                color: t.textFaint, 
-                marginBottom: 8,
-              }}>
-                {MO_NAMES[day.date.getMonth()]} {day.date.getDate()}
-              </span>
-              <span style={{ 
-                fontSize: 15, 
-                fontWeight: 600, 
-                color: isRest ? t.textFaint : t.text, 
-                marginBottom: 8,
-              }}>
-                {day.label}
-              </span>
-              {!isRest && pat && (
-                <span style={{
-                  fontSize: 10,
-                  padding: "3px 8px",
-                  borderRadius: 4,
-                  background: t.surface2,
-                  color: t.textMuted,
-                  fontWeight: 500,
-                  alignSelf: "flex-start",
-                  marginBottom: 8,
-                }}>
-                  {pat}
-                </span>
-              )}
-              {isRest && (
-                <span style={{
-                  marginTop: "auto",
-                  fontSize: 10,
-                  color: t.textFaint,
-                  fontWeight: 400,
-                  fontStyle: "italic",
-                  lineHeight: 1.3,
-                }}>
-                  {REST_DAY_TIPS[di % REST_DAY_TIPS.length]}
-                </span>
-              )}
-              {!isRest && (
-                <span style={{
-                  marginTop: "auto",
-                  fontSize: 12,
-                  color: t.textMuted,
-                  fontWeight: 500,
-                }}>
-                  {day.exercises.length} exercises
-                </span>
-              )}
-              {isToday && !isRest && (
-                dayHasLogs(day) ? (
-                  <span style={{
-                    fontSize: 10,
-                    padding: "4px 10px",
-                    borderRadius: 6,
-                    background: "rgba(34,197,94,0.12)",
-                    color: "#22C55E",
-                    fontWeight: 600,
-                    marginTop: 8,
-                    alignSelf: "flex-start",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 4,
-                  }}>
-                    <svg width="11" height="11" viewBox="0 0 12 12" fill="none">
-                      <path d="M2.5 6L5 8.5L9.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
-                    </svg>
-                    Completed
+              {isMobile ? (
+                /* Mobile: horizontal card */
+                <>
+                  <span style={{ fontSize: 11, fontWeight: 600, color: t.textDim, width: 32, flexShrink: 0, textAlign: "center" }}>
+                    {DAY_NAMES[day.date.getDay()]?.slice(0, 3)}
                   </span>
-                ) : (
-                  <span style={{
-                    fontSize: 10,
-                    padding: "4px 10px",
-                    borderRadius: 6,
-                    background: t.ctaBg,
-                    color: t.ctaText,
-                    fontWeight: 600,
-                    marginTop: 8,
-                    alignSelf: "flex-start",
-                  }}>
-                    Start Workout
-                  </span>
-                )
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ fontSize: 14, fontWeight: isRest ? 400 : 600, color: isRest ? t.textFaint : t.text }}>{day.label}</span>
+                    {!isRest && <span style={{ fontSize: 11, color: t.textMuted, marginLeft: 8 }}>{day.exercises.length} ex</span>}
+                  </div>
+                  <div style={{ display: "flex", gap: 4, alignItems: "center", flexShrink: 0 }}>
+                    {!isRest && pat && <span style={{ fontSize: 10, padding: "2px 6px", borderRadius: 4, background: t.surface2, color: t.textDim, fontWeight: 500 }}>{pat}</span>}
+                    {isToday && !isRest && dayHasLogs(day) && <span style={{ fontSize: 9, padding: "2px 6px", borderRadius: 4, background: "rgba(34,197,94,0.12)", color: "#22C55E", fontWeight: 600 }}>Done</span>}
+                    {isToday && !isRest && !dayHasLogs(day) && <span style={{ fontSize: 9, padding: "3px 8px", borderRadius: 4, background: t.ctaBg, color: t.ctaText, fontWeight: 600 }}>Start</span>}
+                  </div>
+                </>
+              ) : (
+                /* Desktop: vertical card */
+                <>
+                  <span style={{ fontSize: 11, color: t.textDim, marginBottom: 6, fontWeight: 500 }}>{DAY_NAMES[day.date.getDay()]}</span>
+                  <span style={{ fontSize: 10, color: t.textFaint, marginBottom: 8 }}>{MO_NAMES[day.date.getMonth()]} {day.date.getDate()}</span>
+                  <span style={{ fontSize: 15, fontWeight: 600, color: isRest ? t.textFaint : t.text, marginBottom: 8 }}>{day.label}</span>
+                  {!isRest && pat && <span style={{ fontSize: 10, padding: "3px 8px", borderRadius: 4, background: t.surface2, color: t.textMuted, fontWeight: 500, alignSelf: "flex-start", marginBottom: 8 }}>{pat}</span>}
+                  {isRest && <span style={{ marginTop: "auto", fontSize: 10, color: t.textFaint, fontWeight: 400, fontStyle: "italic", lineHeight: 1.3 }}>{REST_DAY_TIPS[di % REST_DAY_TIPS.length]}</span>}
+                  {!isRest && <span style={{ marginTop: "auto", fontSize: 12, color: t.textMuted, fontWeight: 500 }}>{day.exercises.length} exercises</span>}
+                  {isToday && !isRest && (
+                    dayHasLogs(day) ? (
+                      <span style={{ fontSize: 10, padding: "4px 10px", borderRadius: 6, background: "rgba(34,197,94,0.12)", color: "#22C55E", fontWeight: 600, marginTop: 8, alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 4 }}>
+                        <svg width="11" height="11" viewBox="0 0 12 12" fill="none"><path d="M2.5 6L5 8.5L9.5 3.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>
+                        Completed
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: 10, padding: "4px 10px", borderRadius: 6, background: t.ctaBg, color: t.ctaText, fontWeight: 600, marginTop: 8, alignSelf: "flex-start" }}>Start Workout</span>
+                    )
+                  )}
+                </>
               )}
             </button>
           );

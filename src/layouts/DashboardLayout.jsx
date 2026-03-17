@@ -1,12 +1,15 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useNavigate, useLocation, Outlet } from "react-router-dom";
 import { useTheme } from "../context/theme.js";
 import { weekMuscleVol, calcPersonalizedGoalPcts, personalizedOverallGoalPct, goalPctColor } from "../utils/helpers.js";
 import { loadProfile } from "../utils/storage.js";
 import { getPersonalizedConfig, getPersonalizedAlerts } from "../utils/personalization-engine.js";
 import { analyzePlan } from "../utils/science-engine.js";
+import { useIsMobile } from "../hooks/useIsMobile.js";
 import ThemeToggle from "../components/ThemeToggle.jsx";
 import SettingsMenu from "../components/SettingsMenu.jsx";
+import MobileNav from "../components/MobileNav.jsx";
+import MobileSettingsSheet from "../components/MobileSettingsSheet.jsx";
 import Sidebar from "../components/Sidebar.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 
@@ -176,6 +179,18 @@ export default function DashboardLayout({ plan, monthData, themeMode, toggleThem
   const t = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
+  const isMobile = useIsMobile();
+  const [mobileSettingsOpen, setMobileSettingsOpen] = useState(false);
+
+  // Add/remove body class for bottom nav padding
+  useEffect(() => {
+    if (isMobile) {
+      document.body.classList.add("has-mobile-nav");
+    } else {
+      document.body.classList.remove("has-mobile-nav");
+    }
+    return () => document.body.classList.remove("has-mobile-nav");
+  }, [isMobile]);
 
   // Derive viewLevel, weekIdx, dayIdx from URL (plan sub-routes)
   const pathParts = location.pathname.replace(/^\/plan\/?/, "").split("/").filter(Boolean);
@@ -198,30 +213,30 @@ export default function DashboardLayout({ plan, monthData, themeMode, toggleThem
   const isHistory = location.pathname.startsWith("/history");
 
   return (
-    <div style={{ 
+    <div style={{
       minHeight: "100vh",
       background: t.bg,
       transition: "background 0.2s ease"
     }}>
-      <div style={{ 
-        maxWidth: 1280, 
-        margin: "0 auto", 
-        padding: "32px 40px",
+      <div style={{
+        maxWidth: 1280,
+        margin: "0 auto",
+        padding: isMobile ? "16px 16px" : "32px 40px",
         color: t.text,
       }}>
         {/* HEADER */}
-        <header style={{ 
-          display: "flex", 
-          justifyContent: "space-between", 
-          alignItems: "flex-start", 
-          marginBottom: 40,
-          paddingBottom: 24,
+        <header style={{
+          display: "flex",
+          justifyContent: "space-between",
+          alignItems: isMobile ? "center" : "flex-start",
+          marginBottom: isMobile ? 20 : 40,
+          paddingBottom: isMobile ? 16 : 24,
           borderBottom: `1px solid ${t.border}`,
         }}>
-          <div>
+          <div style={{ minWidth: 0, flex: 1 }}>
             {profile?.displayName && (
               <p style={{
-                fontSize: 14,
+                fontSize: isMobile ? 13 : 14,
                 color: t.textMuted,
                 marginBottom: 4,
                 fontWeight: 400,
@@ -230,137 +245,212 @@ export default function DashboardLayout({ plan, monthData, themeMode, toggleThem
               </p>
             )}
             <p style={{
-              fontSize: 16,
+              fontSize: isMobile ? 14 : 16,
               color: t.textDim,
               fontWeight: 500,
               fontStyle: "italic",
               margin: 0,
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
             }}>
               {getMotivationalMessage()}
             </p>
           </div>
 
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            {/* Tab navigation */}
-            <nav style={{
-              display: "inline-flex",
-              gap: 2,
-              background: t.surface2,
-              borderRadius: 10,
-              padding: 4,
-              border: `1px solid ${t.border}`,
-            }}>
-              {[
-                { label: "Dashboard", path: "/dashboard", active: isDashboard },
-                { label: "Plan", path: "/plan", active: isPlan },
-                { label: "History", path: "/history", active: isHistory },
-              ].map(tab => (
-                <button
-                  key={tab.path}
-                  onClick={() => navigate(tab.path)}
-                  style={{
-                    fontSize: 13,
-                    padding: "8px 16px",
-                    borderRadius: 8,
-                    border: "none",
-                    cursor: "pointer",
-                    background: tab.active ? t.surface : "transparent",
-                    color: tab.active ? t.text : t.textDim,
-                    fontWeight: tab.active ? 500 : 400,
-                    boxShadow: tab.active ? t.shadow : "none",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </nav>
-
-            {/* Breadcrumb */}
-            {isPlan && viewLevel !== "month" && (
-              <nav style={{ 
-                display: "flex", 
-                gap: 8, 
-                alignItems: "center", 
-                fontSize: 13,
-                padding: "8px 12px",
+          {/* Desktop header controls */}
+          {!isMobile && (
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+              {/* Tab navigation */}
+              <nav style={{
+                display: "inline-flex",
+                gap: 2,
                 background: t.surface2,
-                borderRadius: 8,
+                borderRadius: 10,
+                padding: 4,
                 border: `1px solid ${t.border}`,
               }}>
-                <button 
-                  onClick={() => navigate("/plan")}
-                  style={{
-                    color: t.textMuted,
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    fontSize: "inherit",
-                    fontWeight: 400,
-                    padding: 0,
-                  }}
-                >
-                  Month
-                </button>
-                {curWeek && (
-                  <>
-                    <span style={{ color: t.textFaint }}>/</span>
-                    <button 
-                      onClick={() => navigate(`/plan/week/${weekIdx}`)} 
-                      style={{ 
-                        color: viewLevel === "week" ? t.text : t.textMuted, 
-                        background: "none", 
-                        border: "none", 
-                        cursor: "pointer", 
-                        fontSize: "inherit",
-                        fontWeight: viewLevel === "week" ? 500 : 400,
-                        padding: 0,
-                      }}
-                    >
-                      {curWeek.label}
-                    </button>
-                  </>
-                )}
-                {viewLevel === "day" && curDay && (
-                  <>
-                    <span style={{ color: t.textFaint }}>/</span>
-                    <span style={{ color: t.text, fontWeight: 500 }}>{curDay.label}</span>
-                  </>
-                )}
+                {[
+                  { label: "Dashboard", path: "/dashboard", active: isDashboard },
+                  { label: "Plan", path: "/plan", active: isPlan },
+                  { label: "History", path: "/history", active: isHistory },
+                ].map(tab => (
+                  <button
+                    key={tab.path}
+                    onClick={() => navigate(tab.path)}
+                    style={{
+                      fontSize: 13,
+                      padding: "8px 16px",
+                      borderRadius: 8,
+                      border: "none",
+                      cursor: "pointer",
+                      background: tab.active ? t.surface : "transparent",
+                      color: tab.active ? t.text : t.textDim,
+                      fontWeight: tab.active ? 500 : 400,
+                      boxShadow: tab.active ? t.shadow : "none",
+                      transition: "all 0.15s ease",
+                    }}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
               </nav>
-            )}
 
-            <ThemeToggle mode={themeMode} onToggle={toggleTheme} />
-            {!isHistory && <NotificationsButton plan={plan} monthData={monthData} />}
-            <SettingsMenu onEditPlan={onEditPlan} onSignOut={onSignOut} onAIInsights={onAIInsights} onProfile={onProfile} onRestartOnboarding={onRestartOnboarding} />
-          </div>
+              {/* Breadcrumb */}
+              {isPlan && viewLevel !== "month" && (
+                <nav style={{
+                  display: "flex",
+                  gap: 8,
+                  alignItems: "center",
+                  fontSize: 13,
+                  padding: "8px 12px",
+                  background: t.surface2,
+                  borderRadius: 8,
+                  border: `1px solid ${t.border}`,
+                }}>
+                  <button
+                    onClick={() => navigate("/plan")}
+                    style={{
+                      color: t.textMuted,
+                      background: "none",
+                      border: "none",
+                      cursor: "pointer",
+                      fontSize: "inherit",
+                      fontWeight: 400,
+                      padding: 0,
+                    }}
+                  >
+                    Month
+                  </button>
+                  {curWeek && (
+                    <>
+                      <span style={{ color: t.textFaint }}>/</span>
+                      <button
+                        onClick={() => navigate(`/plan/week/${weekIdx}`)}
+                        style={{
+                          color: viewLevel === "week" ? t.text : t.textMuted,
+                          background: "none",
+                          border: "none",
+                          cursor: "pointer",
+                          fontSize: "inherit",
+                          fontWeight: viewLevel === "week" ? 500 : 400,
+                          padding: 0,
+                        }}
+                      >
+                        {curWeek.label}
+                      </button>
+                    </>
+                  )}
+                  {viewLevel === "day" && curDay && (
+                    <>
+                      <span style={{ color: t.textFaint }}>/</span>
+                      <span style={{ color: t.text, fontWeight: 500 }}>{curDay.label}</span>
+                    </>
+                  )}
+                </nav>
+              )}
+
+              <ThemeToggle mode={themeMode} onToggle={toggleTheme} />
+              {!isHistory && <NotificationsButton plan={plan} monthData={monthData} />}
+              <SettingsMenu onEditPlan={onEditPlan} onSignOut={onSignOut} onAIInsights={onAIInsights} onProfile={onProfile} onRestartOnboarding={onRestartOnboarding} />
+            </div>
+          )}
+
+          {/* Mobile header controls — just notifications */}
+          {isMobile && (
+            <div style={{ display: "flex", alignItems: "center", gap: 8, flexShrink: 0 }}>
+              {!isHistory && <NotificationsButton plan={plan} monthData={monthData} />}
+            </div>
+          )}
         </header>
+
+        {/* Mobile breadcrumb — below header when in plan sub-views */}
+        {isMobile && isPlan && viewLevel !== "month" && (
+          <nav style={{
+            display: "flex",
+            gap: 6,
+            alignItems: "center",
+            fontSize: 12,
+            padding: "8px 10px",
+            background: t.surface2,
+            borderRadius: 8,
+            border: `1px solid ${t.border}`,
+            marginBottom: 16,
+            overflowX: "auto",
+          }}>
+            <button
+              onClick={() => navigate("/plan")}
+              style={{ color: t.textMuted, background: "none", border: "none", cursor: "pointer", fontSize: "inherit", fontWeight: 400, padding: 0, whiteSpace: "nowrap" }}
+            >
+              Month
+            </button>
+            {curWeek && (
+              <>
+                <span style={{ color: t.textFaint }}>/</span>
+                <button
+                  onClick={() => navigate(`/plan/week/${weekIdx}`)}
+                  style={{ color: viewLevel === "week" ? t.text : t.textMuted, background: "none", border: "none", cursor: "pointer", fontSize: "inherit", fontWeight: viewLevel === "week" ? 500 : 400, padding: 0, whiteSpace: "nowrap" }}
+                >
+                  {curWeek.label}
+                </button>
+              </>
+            )}
+            {viewLevel === "day" && curDay && (
+              <>
+                <span style={{ color: t.textFaint }}>/</span>
+                <span style={{ color: t.text, fontWeight: 500, whiteSpace: "nowrap" }}>{curDay.label}</span>
+              </>
+            )}
+          </nav>
+        )}
 
         {/* Content area */}
         {isPlan ? (
           <div style={{
             display: "grid",
-            gridTemplateColumns: "1fr 300px",
-            gap: 40,
+            gridTemplateColumns: isMobile ? "1fr" : "1fr 300px",
+            gap: isMobile ? 0 : 40,
             alignItems: "start",
           }}>
             <main>
               <ErrorBoundary><Outlet /></ErrorBoundary>
             </main>
-            <aside style={{
-              position: "sticky",
-              top: 32,
-              maxHeight: "calc(100vh - 64px)",
-              overflowY: "auto",
-              overflowX: "hidden",
-            }}>
-              <Sidebar weekIdx={weekIdx} viewLevel={viewLevel} curWeek={curWeek} curDay={curDay} plan={plan} />
-            </aside>
+            {!isMobile && (
+              <aside style={{
+                position: "sticky",
+                top: 32,
+                maxHeight: "calc(100vh - 64px)",
+                overflowY: "auto",
+                overflowX: "hidden",
+              }}>
+                <Sidebar weekIdx={weekIdx} viewLevel={viewLevel} curWeek={curWeek} curDay={curDay} plan={plan} />
+              </aside>
+            )}
           </div>
         ) : (
           <ErrorBoundary><Outlet /></ErrorBoundary>
         )}
       </div>
+
+      {/* Mobile bottom nav */}
+      {isMobile && (
+        <MobileNav onMorePress={() => setMobileSettingsOpen(true)} />
+      )}
+
+      {/* Mobile settings sheet */}
+      {isMobile && (
+        <MobileSettingsSheet
+          open={mobileSettingsOpen}
+          onClose={() => setMobileSettingsOpen(false)}
+          onEditPlan={onEditPlan}
+          onSignOut={onSignOut}
+          onAIInsights={onAIInsights}
+          onProfile={onProfile}
+          onRestartOnboarding={onRestartOnboarding}
+          themeMode={themeMode}
+          toggleTheme={toggleTheme}
+        />
+      )}
     </div>
   );
 }

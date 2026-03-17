@@ -3,6 +3,7 @@ import { useTheme } from "../context/theme.js";
 import { EXERCISES } from "../data/exercise-data.js";
 import { MUSCLE_COLORS } from "../utils/helpers.js";
 import { getSupersetGroups } from "../utils/plan-engine.js";
+import { useIsMobile } from "../hooks/useIsMobile.js";
 import { MiniBar } from "./shared.jsx";
 
 /* ── Helpers ──────────────────────────────────────────────────── */
@@ -184,6 +185,7 @@ function GymSetPill({ set, idx, logged, onLog, isNext }) {
 
 export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
   const t = useTheme();
+  const isMobile = useIsMobile();
   const [modal, setModal] = useState(null);
   const [restActive, setRestActive] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -335,11 +337,45 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
         </div>
       </div>
 
+      {/* ── Mobile: inline rest timer (shown between exercises) ── */}
+      {isMobile && restActive && (
+        <div style={{
+          padding: "12px 20px",
+          background: t.surface,
+          borderBottom: `1px solid ${t.borderLight}`,
+          flexShrink: 0,
+        }}>
+          <InlineRestTimer paused={paused} onDone={() => setRestActive(false)} />
+        </div>
+      )}
+
+      {/* ── Mobile: session clock bar ── */}
+      {isMobile && !isEditMode && (
+        <div style={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          padding: "8px 20px",
+          background: t.surface,
+          borderBottom: `1px solid ${t.borderLight}`,
+          flexShrink: 0,
+        }}>
+          <span style={{ fontSize: 18, fontWeight: 700, color: paused ? t.textMuted : t.text, letterSpacing: -0.5 }}>{clockStr}</span>
+          <button onClick={togglePause} data-compact="true" style={{
+            padding: "6px 14px", borderRadius: 6,
+            border: `1px solid ${t.borderLight}`, background: "transparent",
+            color: t.textMuted, fontSize: 11, fontWeight: 600, cursor: "pointer",
+          }}>
+            {paused ? "\u25B6 Resume" : "\u23F8 Pause"}
+          </button>
+        </div>
+      )}
+
       {/* ── Content row ── */}
       <div style={{ flex: 1, display: "flex", overflow: "hidden" }}>
 
         {/* Left: scrollable exercise list */}
-        <div style={{ flex: 1, overflowY: "auto", padding: "16px 20px 40px" }}>
+        <div style={{ flex: 1, overflowY: "auto", padding: isMobile ? "12px 16px 40px" : "16px 20px 40px" }}>
           {(() => {
             const SS_COLORS = ["#8B5CF6", "#3B82F6", "#F59E0B", "#EF4444"];
             const rendered = new Set();
@@ -560,8 +596,8 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
           })()}
         </div>
 
-        {/* Right: sticky dashboard panel */}
-        <div style={{
+        {/* Right: sticky dashboard panel — desktop only */}
+        {!isMobile && <div style={{
           width: 272, flexShrink: 0,
           background: t.surface, borderLeft: `1px solid ${t.borderLight}`,
           padding: 20, display: "flex", flexDirection: "column", gap: 20, overflowY: "auto",
@@ -629,7 +665,7 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
               </button>
             )}
           </div>
-        </div>
+        </div>}
 
       </div>
 
