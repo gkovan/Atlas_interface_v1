@@ -217,11 +217,11 @@ export default function RoadmapPlanner({ onBack }) {
     textarea: { width: "100%", padding: "10px 12px", borderRadius: 8, border: `1px solid ${t.border}`, background: t.surface2, color: t.text, fontSize: 13, outline: "none", marginBottom: 12, minHeight: 60, resize: "vertical", boxSizing: "border-box", fontFamily: t.font.body },
     btnRow: { display: "flex", gap: 8, flexWrap: "wrap", marginTop: 4 },
     btn: (active, color) => ({ padding: "6px 14px", borderRadius: 8, border: `1px solid ${active ? (color || t.text) : t.border}`, background: active ? (color || t.text) : "transparent", color: active ? (color ? "#fff" : t.bg) : t.textMuted, fontSize: 12, fontWeight: 500, cursor: "pointer" }),
-    // Horizontal / kanban
-    kanban: { display: "flex", gap: 16, overflowX: "auto", paddingBottom: 16 },
-    kanbanCol: { minWidth: 280, maxWidth: 320, flex: "0 0 280px" },
-    kanbanHeader: (color) => ({ padding: "12px 14px", background: t.surface, borderRadius: "12px 12px 0 0", border: `1px solid ${t.border}`, borderBottom: `3px solid ${color}` }),
-    kanbanBody: { background: t.surface2, borderRadius: "0 0 12px 12px", border: `1px solid ${t.border}`, borderTop: "none", padding: 8, minHeight: 100 },
+    // Horizontal / grid
+    kanban: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(480px, 1fr))", gap: 20, paddingBottom: 16 },
+    kanbanCol: { minWidth: 0 },
+    kanbanHeader: (color) => ({ padding: "14px 16px", background: t.surface, borderRadius: "12px 12px 0 0", border: `1px solid ${t.border}`, borderBottom: `3px solid ${color}` }),
+    kanbanBody: { background: t.surface2, borderRadius: "0 0 12px 12px", border: `1px solid ${t.border}`, borderTop: "none", padding: 10, minHeight: 60 },
   };
 
   /* ── Feature Card ──────────────────────────────────────────── */
@@ -299,10 +299,18 @@ export default function RoadmapPlanner({ onBack }) {
       <div style={s.kanbanCol} onDragOver={handleDragOver} onDrop={e => handleDrop(e, phase.id)}>
         <div style={s.kanbanHeader(phase.color)}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-            <span style={{ fontSize: 14, fontWeight: 600 }}>{phase.name}</span>
-            <span style={{ fontSize: 11, color: t.textMuted }}>{done}/{total}</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+              <span style={{ fontSize: 15, fontWeight: 600 }}>{phase.name}</span>
+              <span style={{ fontSize: 12, color: t.textMuted, fontWeight: 400 }}>{phase.question}</span>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <span style={{ display: "inline-block", width: 48, height: 4, borderRadius: 2, background: t.border, position: "relative", overflow: "hidden" }}>
+                <span style={{ position: "absolute", left: 0, top: 0, height: "100%", width: total ? `${(done / total) * 100}%` : 0, background: phase.color, borderRadius: 2 }} />
+              </span>
+              <span style={{ fontSize: 12, color: t.textMuted, fontWeight: 500 }}>{done}/{total}</span>
+              <button style={s.iconBtn} onClick={(e) => { e.stopPropagation(); setEditingPhase(phase.id); }} title="Edit phase">✎</button>
+            </div>
           </div>
-          <div style={{ fontSize: 11, color: t.textMuted, marginTop: 2 }}>{phase.question}</div>
         </div>
         <div style={s.kanbanBody}>
           {pf.map(f => <FeatureCard key={f.id} feature={f} />)}
@@ -460,7 +468,7 @@ export default function RoadmapPlanner({ onBack }) {
         <label style={s.inputLabel}>View Mode</label>
         <div style={{ ...s.btnRow, marginBottom: 16 }}>
           <button style={s.btn(view === "vertical")} onClick={() => setView("vertical")}>Vertical (Accordion)</button>
-          <button style={s.btn(view === "horizontal")} onClick={() => setView("horizontal")}>Horizontal (Kanban)</button>
+          <button style={s.btn(view === "horizontal")} onClick={() => setView("horizontal")}>Grid (2-Column)</button>
         </div>
 
         <label style={s.inputLabel}>Roadmap Title</label>
