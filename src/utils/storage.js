@@ -490,6 +490,8 @@ export async function pullFromCloud(userId) {
     supabase.from("session_meta").select("data").eq("user_id", userId).single(),
     supabase.from("dismissed_shifts").select("data").eq("user_id", userId).single(),
     supabase.from("month_data").select("data").eq("user_id", userId).single(),
+    supabase.from("workout_history").select("data").eq("user_id", userId).single(),
+    supabase.from("time_off").select("data").eq("user_id", userId).single(),
   ]);
 
   let cloudTheme = null;
@@ -532,6 +534,16 @@ export async function pullFromCloud(userId) {
     try { localStorage.setItem(KEYS.monthData, JSON.stringify(results[5].value.data.data)); } catch {}
   }
 
+  // Workout history
+  if (results[6].status === "fulfilled" && results[6].value.data?.data) {
+    try { localStorage.setItem(KEYS.history, JSON.stringify(results[6].value.data.data)); } catch {}
+  }
+
+  // Time off
+  if (results[7].status === "fulfilled" && results[7].value.data?.data) {
+    try { localStorage.setItem(TIMEOFF_KEY, JSON.stringify(results[7].value.data.data)); } catch {}
+  }
+
   return cloudTheme;
 }
 
@@ -547,6 +559,8 @@ export async function pushToCloud(userId) {
   let sessions = {};
   try { const raw = localStorage.getItem(KEYS.sessions); sessions = raw ? JSON.parse(raw) : {}; } catch {}
   const dismissedShifts = loadDismissedShifts();
+  const history = loadWorkoutHistory();
+  const timeOff = loadTimeOff();
 
   let monthDataLocal = null;
   try { const raw = localStorage.getItem(KEYS.monthData); monthDataLocal = raw ? JSON.parse(raw) : null; } catch {}
@@ -558,5 +572,7 @@ export async function pushToCloud(userId) {
     Object.keys(sessions).length > 0 ? supabase.from("session_meta").upsert({ user_id: userId, data: sessions, updated_at: new Date().toISOString() }) : Promise.resolve(),
     dismissedShifts.length > 0 ? supabase.from("dismissed_shifts").upsert({ user_id: userId, data: dismissedShifts, updated_at: new Date().toISOString() }) : Promise.resolve(),
     monthDataLocal ? supabase.from("month_data").upsert({ user_id: userId, data: monthDataLocal, updated_at: new Date().toISOString() }) : Promise.resolve(),
+    history.length > 0 ? supabase.from("workout_history").upsert({ user_id: userId, data: history, updated_at: new Date().toISOString() }) : Promise.resolve(),
+    timeOff.length > 0 ? supabase.from("time_off").upsert({ user_id: userId, data: timeOff, updated_at: new Date().toISOString() }) : Promise.resolve(),
   ]);
 }
