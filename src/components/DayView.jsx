@@ -169,8 +169,14 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   };
 
   const [sessionEnded, setSessionEnded] = useState(false);
+  // Store final duration so it survives sessionMeta being cleared
+  const [finalDuration, setFinalDuration] = useState(0);
 
   const endSession = () => {
+    // Capture duration BEFORE clearing session meta
+    if (sessionMeta?.startTime) {
+      setFinalDuration(Math.floor((new Date() - new Date(sessionMeta.startTime)) / 1000));
+    }
     setSessionActive(false);
     setSessionEnded(true);
     // Clear session meta so it can't be "resumed" — session is final
@@ -201,7 +207,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
         <WorkoutComplete
           completedSets={completedSets}
           totalSets={totalSets}
-          duration={sessionMeta?.startTime ? Math.floor((new Date() - new Date(sessionMeta.startTime)) / 1000) : 0}
+          duration={finalDuration}
           onClose={() => setShowCelebration(false)}
         />
       )}

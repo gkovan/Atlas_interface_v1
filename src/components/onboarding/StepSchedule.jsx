@@ -1,14 +1,7 @@
-import { INJURY_OPTIONS, SESSION_DURATIONS } from "./constants.js";
-import { cardStyle, chipStyle } from "./styles.js";
+import { SESSION_DURATIONS } from "./constants.js";
+import { chipStyle } from "./styles.js";
 
 export default function StepSchedule({ profile, onChange, t }) {
-  const toggleInjury = (id) => {
-    const inj = profile.injuries.includes(id)
-      ? profile.injuries.filter(i => i !== id)
-      : [...profile.injuries, id];
-    onChange({ ...profile, injuries: inj });
-  };
-
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 28 }}>
       <div>
@@ -33,17 +26,6 @@ export default function StepSchedule({ profile, onChange, t }) {
           {SESSION_DURATIONS.map(d => (
             <button key={d} onClick={() => onChange({ ...profile, sessionDuration: d })} style={chipStyle(t, profile.sessionDuration === d)}>
               {d}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <label style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 12, display: "block" }}>Any Injuries or Limitations? (optional)</label>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
-          {INJURY_OPTIONS.map(opt => (
-            <button key={opt.id} onClick={() => toggleInjury(opt.id)} style={cardStyle(t, profile.injuries.includes(opt.id))}>
-              <span style={{ fontSize: 13, fontWeight: profile.injuries.includes(opt.id) ? 600 : 400, color: profile.injuries.includes(opt.id) ? t.colors.primary : t.text }}>{opt.label}</span>
             </button>
           ))}
         </div>

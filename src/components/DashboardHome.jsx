@@ -63,7 +63,7 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
     if (shiftedCount > 0) {
       onMonthDataChange(updated);
     } else {
-      setShiftError("Couldn't shift — no days remaining after this one");
+      setShiftError("Couldn't shift: no days remaining after this one");
       setTimeout(() => setShiftError(null), 3000);
     }
     // Mark as handled
@@ -202,7 +202,7 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
                       Missed: {missed.label}
                     </div>
                     <div style={{ fontSize: 11, color: t.textDim, marginTop: 2 }}>
-                      {dateStr} — Shift remaining workouts forward?
+                      {dateStr} - Shift remaining workouts forward?
                     </div>
                   </div>
                   <div style={{ display: "flex", gap: 6, flexShrink: 0 }}>
@@ -322,7 +322,7 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
         </div>
       ) : (
         <div style={{ ...cardStyle(t, { padding: 24, marginBottom: 24 }), textAlign: "center" }}>
-          <div style={{ fontSize: 14, color: t.textDim }}>No upcoming workouts in this mesocycle.</div>
+          <div style={{ fontSize: 14, color: t.textDim }}>No upcoming workouts in this training block.</div>
         </div>
       )}
 

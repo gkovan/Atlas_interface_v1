@@ -192,7 +192,13 @@ export default function App() {
     }
   };
 
-  const canNext = builderStep === 0 ? !!builderPlan.splitKey : builderStep === 1 ? builderPlan.weekTemplate.some(d => !d.isRest) : true;
+  const canNext = builderStep === 0
+    ? !!builderPlan.splitKey
+    : builderStep === 1
+      ? builderPlan.weekTemplate.some(d => !d.isRest)
+      : builderStep === 2
+        ? builderPlan.weekTemplate.some(d => !d.isRest && d.exercises && d.exercises.length > 0)
+        : true;
 
   const handleOnboardingComplete = (profile) => {
     saveProfile(profile);

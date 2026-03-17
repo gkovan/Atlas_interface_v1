@@ -208,7 +208,7 @@ function generateAlerts({ goalPcts, patternBalance, spacingScore }) {
       title: data.eff === 0 ? `${muscle} not being trained` : `${muscle} needs more volume`,
       message: data.eff === 0
         ? `No sets targeting ${muscle}. Aim for at least ${need} sets per week.`
-        : `~${got} sets/week — below the minimum for consistent progress (${need}+ sets/week).`,
+        : `~${got} sets/week, below the minimum for consistent progress (${need}+ sets/week).`,
     });
   });
 

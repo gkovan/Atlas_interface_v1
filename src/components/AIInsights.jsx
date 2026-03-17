@@ -243,17 +243,17 @@ function PersonalizedResult({ data, t }) {
             <div key={i} style={{ padding: "10px 12px", borderRadius: 10, marginBottom: 6, background: ins.type === "injury_concern" ? "rgba(239,68,68,0.06)" : ins.type === "gap" ? "rgba(245,158,11,0.06)" : "rgba(59,130,246,0.06)" }}>
               {ins.type === "gap" && (
                 <div style={{ fontSize: 12, color: t.textMuted }}>
-                  <span style={{ fontWeight: 600 }}>{ins.muscle}</span> is at {ins.pct}% of target — a <TierBadge tier={ins.tier} /> muscle that needs +{Math.round(ins.target - ins.eff)} sets/wk
+                  <span style={{ fontWeight: 600 }}>{ins.muscle}</span> is at {ins.pct}% of target, a <TierBadge tier={ins.tier} /> muscle that needs +{Math.round(ins.target - ins.eff)} sets/wk
                 </div>
               )}
               {ins.type === "excess" && (
                 <div style={{ fontSize: 12, color: t.textMuted }}>
-                  <span style={{ fontWeight: 600 }}>{ins.muscle}</span> has {Math.round(ins.eff)} sets/wk but only needs {Math.round(ins.target)} as a <TierBadge tier={ins.tier} /> muscle — consider redistributing volume
+                  <span style={{ fontWeight: 600 }}>{ins.muscle}</span> has {Math.round(ins.eff)} sets/wk but only needs {Math.round(ins.target)} as a <TierBadge tier={ins.tier} /> muscle. Consider redistributing volume
                 </div>
               )}
               {ins.type === "injury_concern" && (
                 <div style={{ fontSize: 12, color: "#EF4444" }}>
-                  <span style={{ fontWeight: 600 }}>{ins.muscle}</span> is excluded (injury) but still getting {Math.round(ins.eff * 10) / 10} effective sets — review exercises targeting this area
+                  <span style={{ fontWeight: 600 }}>{ins.muscle}</span> is excluded (injury) but still getting {Math.round(ins.eff * 10) / 10} effective sets. Review exercises targeting this area
                 </div>
               )}
             </div>
