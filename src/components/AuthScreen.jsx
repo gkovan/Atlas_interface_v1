@@ -19,10 +19,17 @@ export default function AuthScreen({ themeMode, onToggleTheme, onDemoMode, onTes
     setConfirmMsg(null);
     setLoading(true);
     try {
-      // Check for test profile credentials first
+      // Check for test profile credentials first (before email validation)
       const testProfile = matchTestCredentials(email, password);
       if (testProfile && onTestLogin) {
         onTestLogin(testProfile);
+        return;
+      }
+
+      // Validate email format for real logins (browser noValidate lets test creds through)
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        setError("Please enter a valid email address.");
+        setLoading(false);
         return;
       }
 
@@ -73,7 +80,7 @@ export default function AuthScreen({ themeMode, onToggleTheme, onDemoMode, onTes
       </div>
 
       {/* Auth form */}
-      <form onSubmit={handleSubmit} style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 14 }}>
+      <form onSubmit={handleSubmit} noValidate style={{ width: "100%", maxWidth: 380, display: "flex", flexDirection: "column", gap: 14 }}>
 
         {confirmMsg && (
           <div style={{ padding: "10px 14px", borderRadius: 10, background: "rgba(34,197,94,0.1)", border: "1px solid rgba(34,197,94,0.3)", color: "#22C55E", fontSize: 13 }}>
