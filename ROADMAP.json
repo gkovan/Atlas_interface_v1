@@ -1,0 +1,112 @@
+{
+  "title": "Atlas Roadmap",
+  "lastUpdated": "2026-03-17",
+  "phases": [
+    {
+      "id": "phase-1",
+      "name": "Phase 1: Make It Work",
+      "question": "Does the product work end-to-end?",
+      "color": "#EF4444"
+    },
+    {
+      "id": "phase-2",
+      "name": "Phase 2: Instant Value",
+      "question": "Do users feel value before their first gym session?",
+      "color": "#F59E0B"
+    },
+    {
+      "id": "phase-3",
+      "name": "Phase 3: Make Them Stay",
+      "question": "Do people come back? (25%+ 30-day retention)",
+      "color": "#10B981"
+    },
+    {
+      "id": "phase-4",
+      "name": "Phase 4: AI Layer",
+      "question": "Does AI meaningfully improve the experience?",
+      "color": "#6366F1"
+    },
+    {
+      "id": "phase-5",
+      "name": "Phase 5: Growth Engine",
+      "question": "Can Atlas grow organically?",
+      "color": "#8B5CF6"
+    },
+    {
+      "id": "phase-6",
+      "name": "Phase 6: Monetization",
+      "question": "Will people pay? (100+ paying users)",
+      "color": "#EC4899"
+    },
+    {
+      "id": "phase-7",
+      "name": "Phase 7: Platform",
+      "question": "Is this a business?",
+      "color": "#F97316"
+    },
+    {
+      "id": "backlog",
+      "name": "Backlog",
+      "question": "Ideas and future work",
+      "color": "#71717A"
+    }
+  ],
+  "features": [
+    { "id": "f1", "phase": "phase-1", "name": "Full flow audit", "description": "Go through every flow: onboarding → builder → dashboard → GymMode → log sets → progress", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f2", "phase": "phase-1", "name": "Fix broken flows", "description": "Identify and fix crashes, dead ends, and incomplete features", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f3", "phase": "phase-1", "name": "Verify Supabase auth", "description": "Sign up, sign in, sign out, session restore with real accounts", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f4", "phase": "phase-1", "name": "Verify cloud sync", "description": "Create plan on one device, see it on another after login", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f5", "phase": "phase-1", "name": "Error boundaries", "description": "App doesn't white-screen on errors, graceful recovery", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f6", "phase": "phase-1", "name": "GymMode edge cases", "description": "Close browser mid-session, resume, clear logs, timer accuracy", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f7", "phase": "phase-1", "name": "Native mobile app", "description": "React Native or Capacitor", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f8", "phase": "phase-1", "name": "Supersets - Plan mode", "description": "Supersets in plan mode - UI not great on dash and on plan", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f9", "phase": "phase-1", "name": "Mobile app dev", "description": "", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f10", "phase": "phase-1", "name": "Exercise database audit", "description": "Verify no broken IDs, missing aliases, or orphaned references", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f11", "phase": "phase-1", "name": "Demo mode polish", "description": "Clean, representative sample data that showcases Atlas well", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f12", "phase": "phase-1", "name": "UI overhaul", "description": "", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f13", "phase": "phase-1", "name": "Remove the word \"mesocycle\" and the \"em-dash\"", "description": "", "status": "not_started", "priority": "low", "notes": "" },
+
+    { "id": "f14", "phase": "phase-2", "name": "Plan analysis 'aha moment'", "description": "Surface 2-3 specific insights when user creates a plan", "status": "not_started", "priority": "critical", "notes": "SLIP: instant value is the weakest link" },
+    { "id": "f15", "phase": "phase-2", "name": "Onboarding → builder pre-fill", "description": "Profile data pre-fills builder recommendations", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f16", "phase": "phase-2", "name": "Science alerts on dashboard", "description": "Prominently display plan alerts, not just sidebar", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f17", "phase": "phase-2", "name": "Mobile responsiveness audit", "description": "Full pass on phone-sized screens", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f18", "phase": "phase-2", "name": "Have users import existing progress / past workouts", "description": "(and PRs? that's a reference we're going to need for smart planning)", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f19", "phase": "phase-2", "name": "Brainstorm user value", "description": "", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f20", "phase": "phase-2", "name": "Contextual exercise suggestions", "description": "", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f21", "phase": "phase-2", "name": "Loading / empty / error states", "description": "Every screen handles edge cases gracefully", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f22", "phase": "phase-2", "name": "Share my plan", "description": "Shareable link or image of plan volume analysis", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f23", "phase": "phase-2", "name": "CSV data import", "description": "Import from Hevy, Strong exports", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f24", "phase": "phase-2", "name": "Fix demo view", "description": "", "status": "not_started", "priority": "medium", "notes": "(no notifications?)" },
+    { "id": "f25", "phase": "phase-2", "name": "Figure out what data / metrics to show and how", "description": "Value focus", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f26", "phase": "phase-2", "name": "\"edit plan\" structure", "description": "Figure out \"edit plan\", what it changes and how (currently it changes the entire plan). Maybe include an \"edit workout\" button to change one workout specifically?", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f27", "phase": "phase-2", "name": "Change \"plan score\" thresholds", "description": "Ties into wanting to be encouraging - maybe scale with experience for higher expectations", "status": "not_started", "priority": "medium", "notes": "" },
+
+    { "id": "f28", "phase": "phase-3", "name": "Progress view polish", "description": "PR detection, volume trends, muscle charts", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f29", "phase": "phase-3", "name": "Session history", "description": "Navigable: 'last Tuesday I benched 145x8'", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f30", "phase": "phase-3", "name": "Weekly recap / summary", "description": "'This week: 4 workouts, 2 PRs, chest volume up 12%'", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f31", "phase": "phase-3", "name": "Prescribed vs. actual comparison", "description": "Show how logged workouts compare to plan", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f32", "phase": "phase-3", "name": "Streak tracking", "description": "Lightweight gamification - consecutive training days", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f33", "phase": "phase-3", "name": "GymMode UX refinements", "description": "Based on real user feedback from Phase 1-2", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f34", "phase": "phase-3", "name": "Social features", "description": "Follow friends, share workouts, feed", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f35", "phase": "phase-3", "name": "Workout notifications", "description": "Push notifications for workout days", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f36", "phase": "phase-3", "name": "Figure out prompts for user inputs", "description": "like \"how sore do you feel today, and where\"", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f37", "phase": "phase-3", "name": "Really optimize the data storage", "description": "Focus on value add, what metrics / stats are calculated & how are they presented", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f38", "phase": "phase-3", "name": "General programming (intelligence) principles", "description": "Incorporate - if workout time (prompted in onboarding) decreases, try to incorporate more supersets", "status": "not_started", "priority": "medium", "notes": "" },
+
+    { "id": "f39", "phase": "phase-4", "name": "AI suggest endpoint", "description": "Wire up Vercel serverless + Claude API key", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f40", "phase": "phase-4", "name": "AI guardrails", "description": "AI within deterministic engine constraints", "status": "not_started", "priority": "critical", "notes": "AI must NOT override science engine" },
+    { "id": "f41", "phase": "phase-4", "name": "AI plan analysis", "description": "Strengths, weaknesses, actionable tips", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f42", "phase": "phase-4", "name": "AI stall detection", "description": "Identify plateaus from log data", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f43", "phase": "phase-4", "name": "AI exercise swaps", "description": "Contextual alternatives respecting equipment/injuries", "status": "not_started", "priority": "medium", "notes": "" },
+
+    { "id": "f44", "phase": "phase-5", "name": "Reddit launch execution", "description": "Value-first posts in fitness subreddits", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f45", "phase": "phase-5", "name": "PWA polish", "description": "Install prompt, offline caching, app-like experience", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f46", "phase": "phase-5", "name": "Program breakdowns (content)", "description": "Run popular programs through Atlas for blog posts", "status": "not_started", "priority": "high", "notes": "Highest-leverage content play" },
+
+    { "id": "f47", "phase": "phase-6", "name": "Stripe integration", "description": "Payment processing for premium tier", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f48", "phase": "phase-6", "name": "Premium feature gates", "description": "Define free vs paid feature set", "status": "not_started", "priority": "high", "notes": "" },
+
+    { "id": "f49", "phase": "phase-7", "name": "Multi-user infrastructure", "description": "Scale beyond single-user architecture", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f50", "phase": "phase-7", "name": "Analytics pipeline", "description": "Usage tracking, conversion funnels, retention metrics", "status": "not_started", "priority": "high", "notes": "" }
+  ]
+}
