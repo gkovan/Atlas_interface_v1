@@ -8,6 +8,7 @@
 
 import { supabase } from "../lib/supabase.js";
 import { buildPlanFromPreset } from "./plan-engine.js";
+import { isTestMode } from "./test-profiles.js";
 
 const PREFIX = "atlas_";
 
@@ -38,7 +39,7 @@ function getUserId() {
 
 /** Fire-and-forget Supabase upsert. Errors are silently swallowed. */
 function cloudUpsert(table, data, keyCol = "user_id") {
-  if (isDemoMode()) return; // Skip cloud sync in demo mode
+  if (isDemoMode() || isTestMode()) return; // Skip cloud sync in demo/test mode
   const uid = getUserId();
   if (!uid) return;
   supabase
