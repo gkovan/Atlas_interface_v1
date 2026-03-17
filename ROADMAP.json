@@ -52,9 +52,9 @@
     }
   ],
   "features": [
-    { "id": "f1", "phase": "phase-1", "name": "Full flow audit", "description": "Go through every flow: onboarding → builder → dashboard → GymMode → log sets → progress", "status": "not_started", "priority": "critical", "notes": "" },
-    { "id": "f2", "phase": "phase-1", "name": "Fix broken flows", "description": "Identify and fix crashes, dead ends, and incomplete features", "status": "not_started", "priority": "critical", "notes": "" },
-    { "id": "f3", "phase": "phase-1", "name": "Verify Supabase auth", "description": "Sign up, sign in, sign out, session restore with real accounts", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f1", "phase": "phase-1", "name": "Full flow audit", "description": "Go through every flow: onboarding → builder → dashboard → GymMode → log sets → progress", "status": "done", "priority": "critical", "notes": "Code audit complete. Fixed: WorkoutComplete duration bug, duplicate injury section, ErrorBoundary theme, builder exercise validation. Remaining: manual QA testing." },
+    { "id": "f2", "phase": "phase-1", "name": "Fix broken flows", "description": "Identify and fix crashes, dead ends, and incomplete features", "status": "done", "priority": "critical", "notes": "5 bugs fixed across 14 files. No dead ends or crashes found in routing/navigation." },
+    { "id": "f3", "phase": "phase-1", "name": "Verify Supabase auth", "description": "Sign up, sign in, sign out, session restore with real accounts", "status": "in_progress", "priority": "critical", "notes": "Code audit complete - auth paths look solid. Needs manual testing with real accounts." },
     { "id": "f4", "phase": "phase-1", "name": "Verify cloud sync", "description": "Create plan on one device, see it on another after login", "status": "not_started", "priority": "high", "notes": "" },
     { "id": "f5", "phase": "phase-1", "name": "Error boundaries", "description": "App doesn't white-screen on errors, graceful recovery", "status": "not_started", "priority": "high", "notes": "" },
     { "id": "f6", "phase": "phase-1", "name": "GymMode edge cases", "description": "Close browser mid-session, resume, clear logs, timer accuracy", "status": "not_started", "priority": "high", "notes": "" },
@@ -64,7 +64,7 @@
     { "id": "f10", "phase": "phase-1", "name": "Exercise database audit", "description": "Verify no broken IDs, missing aliases, or orphaned references", "status": "not_started", "priority": "medium", "notes": "" },
     { "id": "f11", "phase": "phase-1", "name": "Demo mode polish", "description": "Clean, representative sample data that showcases Atlas well", "status": "not_started", "priority": "medium", "notes": "" },
     { "id": "f12", "phase": "phase-1", "name": "UI overhaul", "description": "", "status": "not_started", "priority": "medium", "notes": "" },
-    { "id": "f13", "phase": "phase-1", "name": "Remove the word \"mesocycle\" and the \"em-dash\"", "description": "", "status": "not_started", "priority": "low", "notes": "" },
+    { "id": "f13", "phase": "phase-1", "name": "Remove the word \"mesocycle\" and the \"em-dash\"", "description": "", "status": "done", "priority": "low", "notes": "All user-facing instances replaced. Code comments/research data left as-is." },
 
     { "id": "f14", "phase": "phase-2", "name": "Plan analysis 'aha moment'", "description": "Surface 2-3 specific insights when user creates a plan", "status": "not_started", "priority": "critical", "notes": "SLIP: instant value is the weakest link" },
     { "id": "f15", "phase": "phase-2", "name": "Onboarding → builder pre-fill", "description": "Profile data pre-fills builder recommendations", "status": "not_started", "priority": "high", "notes": "" },
