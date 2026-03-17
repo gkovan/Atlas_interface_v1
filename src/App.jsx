@@ -5,6 +5,7 @@ import { PlanDataContext } from "./context/plan-data.js";
 import { buildMonthFromPlan, DEFAULT_PLAN, clonePlan, ensurePlanId, applyAllTimeOff } from "./utils/plan-engine.js";
 import { loadPlan, savePlan, loadTheme, saveTheme, hasSavedPlan, pullFromCloud, pushToCloud, loadProfile, saveProfile, isOnboardingComplete, seedDemoData, isDemoMode, exitDemoMode, archiveCurrentLogs, loadMonthData, saveMonthData, migrateLogsToWorkoutIds, monthDataHasWorkoutIds } from "./utils/storage.js";
 import { onAuthStateChange, signOut, updateUserMetadata } from "./lib/supabase.js";
+import { isTestMode, getTestProfile, exitTestMode, activateOnboardingProfile, activateHistoryProfile } from "./utils/test-profiles.js";
 
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import BuilderLayout from "./layouts/BuilderLayout.jsx";
@@ -24,6 +25,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [onboardingDone, setOnboardingDone] = useState(() => isOnboardingComplete());
   const [demoMode, setDemoMode] = useState(() => isDemoMode());
+  const [testMode, setTestMode] = useState(() => getTestProfile());
   const [themeMode, setThemeMode] = useState(() => loadTheme("dark"));
   const [plan, setPlan] = useState(() => ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN))));
   const [monthData, setMonthData] = useState(() => {
@@ -69,8 +71,32 @@ export default function App() {
       initialLoadDone.current = true;
     }
 
+    // Test mode: similar to demo but with test-specific user IDs
+    if (isTestMode()) {
+      const tp = getTestProfile();
+      setTestMode(tp);
+      setAuthUser({ id: `test_${tp}`, email: `${tp}@atlas.test` });
+      const profile = loadProfile();
+      setUserProfile(profile);
+      setOnboardingDone(profile.onboardingCompleted === true);
+      if (hasSavedPlan()) {
+        const freshPlan = ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)));
+        setPlan(freshPlan);
+        const savedMonth = loadMonthData();
+        if (savedMonth && savedMonth.length > 0 && monthDataHasWorkoutIds(savedMonth)) {
+          setMonthData(savedMonth);
+        } else {
+          const built = buildMonthFromPlan(freshPlan);
+          migrateLogsToWorkoutIds(built, freshPlan.planId);
+          setMonthData(built);
+        }
+      }
+      setAuthReady(true);
+      initialLoadDone.current = true;
+    }
+
     const { data: { subscription } } = onAuthStateChange(async (event, session) => {
-      if (isDemoMode()) return;
+      if (isDemoMode() || isTestMode()) return;
       const user = session?.user ?? null;
       setAuthUser(user);
 
@@ -143,8 +169,53 @@ export default function App() {
       navigate("/");
       return;
     }
+    if (testMode) {
+      exitTestMode();
+      setTestMode(null);
+      setAuthUser(null);
+      setOnboardingDone(false);
+      navigate("/");
+      return;
+    }
     await signOut();
     navigate("/");
+  };
+
+  const handleTestLogin = (profileType) => {
+    if (profileType === "onboarding") {
+      activateOnboardingProfile();
+      setTestMode("onboarding");
+      setAuthUser({ id: "test_onboarding", email: "onboarding@atlas.test" });
+      setUserProfile(loadProfile());
+      setOnboardingDone(false);
+      setAuthReady(true);
+      navigate("/onboarding");
+    } else if (profileType === "history") {
+      activateHistoryProfile();
+      setTestMode("history");
+      setAuthUser({ id: "test_history", email: "history@atlas.test" });
+      const profile = loadProfile();
+      setUserProfile(profile);
+      setOnboardingDone(profile.onboardingCompleted === true);
+      if (hasSavedPlan()) {
+        const freshPlan = ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)));
+        setPlan(freshPlan);
+        const savedMonth = loadMonthData();
+        if (savedMonth && savedMonth.length > 0 && monthDataHasWorkoutIds(savedMonth)) {
+          setMonthData(savedMonth);
+        } else {
+          const built = buildMonthFromPlan(freshPlan);
+          migrateLogsToWorkoutIds(built, freshPlan.planId);
+          setMonthData(built);
+        }
+      }
+      setAuthReady(true);
+      if (profile.onboardingCompleted) {
+        navigate(hasSavedPlan() ? "/dashboard" : "/");
+      } else {
+        navigate("/onboarding");
+      }
+    }
   };
 
   const handleDemoMode = () => {
@@ -255,7 +326,10 @@ export default function App() {
     setUserProfile(profile);
     setOnboardingDone(true);
     // Persist flag to Supabase user metadata so it survives across devices/browsers
-    updateUserMetadata({ onboarding_completed: true });
+    // (skip for test mode — onboarding profile resets every login, history profile uses localStorage only)
+    if (!testMode) {
+      updateUserMetadata({ onboarding_completed: true });
+    }
     // Send user to dashboard (or builder if no plan exists)
     if (hasSavedPlan()) {
       navigate("/dashboard");
@@ -266,7 +340,9 @@ export default function App() {
 
   const handleRestartOnboarding = () => {
     setOnboardingDone(false);
-    updateUserMetadata({ onboarding_completed: false });
+    if (!testMode) {
+      updateUserMetadata({ onboarding_completed: false });
+    }
     const resetProfile = { ...loadProfile(), onboardingCompleted: false };
     saveProfile(resetProfile);
     setUserProfile(resetProfile);
@@ -307,7 +383,7 @@ export default function App() {
           @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
           body { background: ${t.bg}; transition: background 0.2s ease; }
         `}</style>
-        <AuthScreen themeMode={themeMode} onToggleTheme={toggleTheme} onDemoMode={handleDemoMode} />
+        <AuthScreen themeMode={themeMode} onToggleTheme={toggleTheme} onDemoMode={handleDemoMode} onTestLogin={handleTestLogin} />
       </ThemeContext.Provider>
     );
   }
@@ -322,42 +398,46 @@ export default function App() {
         ::-webkit-scrollbar-thumb { background: ${t.border}; border-radius: 3px; }
       `}</style>
 
-      {demoMode && (
-        <div style={{ 
-          position: "fixed", 
-          top: 0, 
-          left: 0, 
-          right: 0, 
-          zIndex: 9999, 
-          display: "flex", 
-          justifyContent: "center", 
-          alignItems: "center", 
-          gap: 12, 
-          padding: "10px 16px", 
-          background: t.surface2, 
-          borderBottom: `1px solid ${t.border}`,
+      {(demoMode || testMode) && (
+        <div style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          zIndex: 9999,
+          display: "flex",
+          justifyContent: "center",
+          alignItems: "center",
+          gap: 12,
+          padding: "10px 16px",
+          background: testMode ? "rgba(139,92,246,0.15)" : t.surface2,
+          borderBottom: `1px solid ${testMode ? "rgba(139,92,246,0.3)" : t.border}`,
         }}>
-          <span style={{ fontSize: 12, fontWeight: 600, color: t.text }}>Demo Mode</span>
-          <span style={{ fontSize: 12, color: t.textMuted }}>Exploring with sample data</span>
-          <button 
-            onClick={handleSignOut} 
-            style={{ 
-              fontSize: 12, 
-              padding: "4px 12px", 
-              borderRadius: 6, 
-              border: `1px solid ${t.border}`, 
-              background: "transparent", 
-              color: t.textMuted, 
-              cursor: "pointer", 
+          <span style={{ fontSize: 12, fontWeight: 600, color: testMode ? "#A78BFA" : t.text }}>
+            {demoMode ? "Demo Mode" : `Test: ${testMode}`}
+          </span>
+          <span style={{ fontSize: 12, color: t.textMuted }}>
+            {demoMode ? "Exploring with sample data" : testMode === "onboarding" ? "Always starts at onboarding" : "4-month PPL history loaded"}
+          </span>
+          <button
+            onClick={handleSignOut}
+            style={{
+              fontSize: 12,
+              padding: "4px 12px",
+              borderRadius: 6,
+              border: `1px solid ${testMode ? "rgba(139,92,246,0.3)" : t.border}`,
+              background: "transparent",
+              color: t.textMuted,
+              cursor: "pointer",
               fontWeight: 500,
             }}
           >
-            Exit Demo
+            {demoMode ? "Exit Demo" : "Exit Test"}
           </button>
         </div>
       )}
 
-      <div style={demoMode ? { paddingTop: 40 } : undefined}>
+      <div style={(demoMode || testMode) ? { paddingTop: 40 } : undefined}>
       <Routes>
         <Route path="/" element={
           !onboardingDone

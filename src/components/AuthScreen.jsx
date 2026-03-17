@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { useTheme } from "../context/theme.js";
 import { signIn, signUp } from "../lib/supabase.js";
+import { matchTestCredentials } from "../utils/test-profiles.js";
 import ThemeToggle from "./ThemeToggle.jsx";
 
-export default function AuthScreen({ themeMode, onToggleTheme, onDemoMode }) {
+export default function AuthScreen({ themeMode, onToggleTheme, onDemoMode, onTestLogin }) {
   const t = useTheme();
   const [mode, setMode] = useState("login"); // "login" | "signup"
   const [email, setEmail] = useState("");
@@ -18,6 +19,13 @@ export default function AuthScreen({ themeMode, onToggleTheme, onDemoMode }) {
     setConfirmMsg(null);
     setLoading(true);
     try {
+      // Check for test profile credentials first
+      const testProfile = matchTestCredentials(email, password);
+      if (testProfile && onTestLogin) {
+        onTestLogin(testProfile);
+        return;
+      }
+
       if (mode === "signup") {
         const data = await signUp(email, password);
         if (data.user && !data.session) {
