@@ -102,11 +102,18 @@
     { "id": "f44", "phase": "phase-5", "name": "Reddit launch execution", "description": "Value-first posts in fitness subreddits", "status": "not_started", "priority": "critical", "notes": "" },
     { "id": "f45", "phase": "phase-5", "name": "PWA polish", "description": "Install prompt, offline caching, app-like experience", "status": "not_started", "priority": "high", "notes": "" },
     { "id": "f46", "phase": "phase-5", "name": "Program breakdowns (content)", "description": "Run popular programs through Atlas for blog posts", "status": "not_started", "priority": "high", "notes": "Highest-leverage content play" },
+    { "id": "f51", "phase": "phase-5", "name": "SEO basics", "description": "Meta tags, landing page, content pages", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f52", "phase": "phase-5", "name": "Apple Health sync", "description": "Read/write workout data", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f53", "phase": "phase-5", "name": "Social Media influencing", "description": "Start getting social media influencers - run a AI enabled search for the best one", "status": "not_started", "priority": "medium", "notes": "" },
 
-    { "id": "f47", "phase": "phase-6", "name": "Stripe integration", "description": "Payment processing for premium tier", "status": "not_started", "priority": "critical", "notes": "" },
-    { "id": "f48", "phase": "phase-6", "name": "Premium feature gates", "description": "Define free vs paid feature set", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f54", "phase": "phase-6", "name": "Free/premium tier definition", "description": "Decide what's free vs. paid", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f47", "phase": "phase-6", "name": "Stripe integration", "description": "Payment processing for subscriptions", "status": "not_started", "priority": "critical", "notes": "" },
+    { "id": "f55", "phase": "phase-6", "name": "Plan adaptation", "description": "Auto-adjust based on logged performance", "status": "not_started", "priority": "critical", "notes": "Most complex + most valuable" },
+    { "id": "f56", "phase": "phase-6", "name": "Upgrade prompts", "description": "Non-annoying prompts to upgrade", "status": "not_started", "priority": "medium", "notes": "" },
 
-    { "id": "f49", "phase": "phase-7", "name": "Multi-user infrastructure", "description": "Scale beyond single-user architecture", "status": "not_started", "priority": "high", "notes": "" },
-    { "id": "f50", "phase": "phase-7", "name": "Analytics pipeline", "description": "Usage tracking, conversion funnels, retention metrics", "status": "not_started", "priority": "high", "notes": "" }
+    { "id": "f57", "phase": "phase-7", "name": "Coach marketplace v1", "description": "Coaches publish plans, revenue share", "status": "not_started", "priority": "high", "notes": "" },
+    { "id": "f58", "phase": "phase-7", "name": "Marketplace ?", "description": "Feature an in-app shop - include sponsors?", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f59", "phase": "phase-7", "name": "Nutrition tracking", "description": "Basic logging or MyFitnessPal integration", "status": "not_started", "priority": "low", "notes": "" },
+    { "id": "f60", "phase": "phase-7", "name": "Wearable recovery scoring", "description": "HRV/sleep data informs recovery", "status": "not_started", "priority": "low", "notes": "" }
   ]
 }
