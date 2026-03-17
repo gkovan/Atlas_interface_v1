@@ -24,7 +24,10 @@ export default function WeekView({ week, onDay, onBack, onPrevWeek, onNextWeek }
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
   const logs = useMemo(() => loadWorkoutLogs(), []);
-  const dayHasLogs = (day) => Object.keys(logs).some(k => k.endsWith(`:${day.dayNum}`));
+  const dayHasLogs = (day) => {
+    if (day.workoutId) return !!logs[day.workoutId];
+    return Object.keys(logs).some(k => k.endsWith(`:${day.dayNum}`));
+  };
 
   const mv = weekMuscleVol(week);
   const goalPcts = calcPersonalizedGoalPcts(mv, config);

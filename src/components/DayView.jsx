@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useTheme } from "../context/theme.js";
 import { EXERCISES } from "../data/exercise-data.js";
 import { PATTERN_COLORS, MUSCLE_COLORS, getDayPattern, getDaySets, getDayVol, DAY_NAMES, MO_NAMES } from "../utils/helpers.js";
-import { loadWorkoutLogs, saveWorkoutLogs, getWorkoutLogKey, migrateLegacyWorkoutLog, loadSessionMeta, saveSessionMeta, loadProfile } from "../utils/storage.js";
+import { loadWorkoutLogs, saveWorkoutLogs, loadSessionMeta, saveSessionMeta, loadProfile } from "../utils/storage.js";
 import { getPersonalizedConfig } from "../utils/personalization-engine.js";
 import { getSupersetGroups } from "../utils/plan-engine.js";
 import { PatternBadge, cardStyle } from "./shared.jsx";
@@ -99,7 +99,8 @@ function SetPill({ set, idx, logged, accentColor }) {
 
 export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   const t = useTheme();
-  const dayKey = getWorkoutLogKey(planId, day.dayNum);
+  // Use stable workoutId as the log key (survives shifts/reordering)
+  const dayKey = day.workoutId || `${planId || "legacy"}:${day.dayNum}`;
 
   const [sessionActive, setSessionActive] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
@@ -107,7 +108,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   // Keep a ref so endSession always reads the latest startTime (avoids stale closures)
   const sessionMetaRef = useRef(sessionMeta);
   const [logged, setLogged] = useState(() => {
-    const all = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
+    const all = loadWorkoutLogs();
     return all[dayKey] || {};
   });
 
@@ -120,14 +121,14 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
     if (prevDayKeyRef.current !== dayKey) {
       prevDayKeyRef.current = dayKey;
       skipSaveRef.current = true;
-      const all = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
+      const all = loadWorkoutLogs();
       setLogged(all[dayKey] || {});
       const newMeta = loadSessionMeta(dayKey);
       setSessionMeta(newMeta);
       sessionMetaRef.current = newMeta;
       setSessionActive(false);
     }
-  }, [dayKey, day.dayNum, planId]);
+  }, [dayKey]);
 
   // Persist whenever logged changes (but skip when change came from navigation load)
   useEffect(() => {
