@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "../context/theme.js";
+import { useIsMobile } from "../hooks/useIsMobile.js";
 import {
   weekMuscleVol,
   getWeekSets,
@@ -32,6 +33,7 @@ import {
 export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
   const t = useTheme();
   const navigate = useNavigate();
+  const isMobile = useIsMobile();
 
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
@@ -327,7 +329,7 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
       )}
 
       {/* Stats Row */}
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(2, 1fr)" : "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
         <StatCard label="Streak" value={`${stats.streak} wk${stats.streak !== 1 ? "s" : ""}`} color={stats.streak >= 3 ? "#22C55E" : undefined} />
         <StatCard label="Completion" value={`${stats.avgCompletion}%`} color={stats.avgCompletion >= 80 ? "#22C55E" : stats.avgCompletion >= 50 ? "#F59E0B" : "#EF4444"} />
         <StatCard label="Workouts" value={stats.totalWorkouts} color="#3B82F6" />
@@ -337,14 +339,14 @@ export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
       </div>
 
       {/* Two-column grid */}
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16, marginBottom: 24 }}>
+      <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "1fr 1fr", gap: 16, marginBottom: 24 }}>
         {/* Weekly Volume Trend */}
         <div style={cardStyle(t, { padding: 20 })}>
           <div style={{ fontSize: 11, color: t.textMuted, fontWeight: 500, textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 12 }}>
             Weekly Volume
           </div>
           {trendChartData.length > 0 ? (
-            <BarChart data={trendChartData} width={360} height={120} barColor="#3B82F6" />
+            <BarChart data={trendChartData} width={isMobile ? 280 : 360} height={120} barColor="#3B82F6" />
           ) : (
             <div style={{ fontSize: 12, color: t.textFaint, textAlign: "center", padding: 20 }}>
               Log workouts to see trends

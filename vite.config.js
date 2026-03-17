@@ -13,17 +13,23 @@ export default defineConfig({
         name: "Atlas \u2014 Training Planner",
         short_name: "Atlas",
         description: "AI-integrated fitness training platform",
-        theme_color: "#0D0F14",
-        background_color: "#08090C",
+        theme_color: "#09090B",
+        background_color: "#09090B",
         display: "standalone",
-        start_url: "/",
+        orientation: "portrait",
+        start_url: "/dashboard",
+        scope: "/",
+        categories: ["fitness", "health"],
         icons: [
           { src: "/icon-192.svg", sizes: "192x192", type: "image/svg+xml" },
           { src: "/icon-512.svg", sizes: "512x512", type: "image/svg+xml" },
+          { src: "/icon-512.svg", sizes: "512x512", type: "image/svg+xml", purpose: "maskable" },
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,png,svg,woff2}"],
+        globPatterns: ["**/*.{js,css,html,png,svg,woff2,json}"],
+        navigateFallback: "/index.html",
+        navigateFallbackAllowlist: [/^(?!\/(api|__)).*$/],
         runtimeCaching: [
           {
             urlPattern: /^https:\/\/fonts\.googleapis\.com/,
@@ -36,6 +42,15 @@ export default defineConfig({
             options: {
               cacheName: "google-fonts-webfonts",
               expiration: { maxEntries: 10, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
+          {
+            urlPattern: /\/api\//,
+            handler: "NetworkFirst",
+            options: {
+              cacheName: "api-cache",
+              networkTimeoutSeconds: 10,
+              expiration: { maxEntries: 50, maxAgeSeconds: 60 * 60 * 24 },
             },
           },
         ],

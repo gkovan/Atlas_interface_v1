@@ -5,6 +5,7 @@ import { PATTERN_COLORS, MUSCLE_COLORS, getDayPattern, getDaySets, getDayVol, DA
 import { loadWorkoutLogs, saveWorkoutLogs, loadSessionMeta, saveSessionMeta, loadProfile } from "../utils/storage.js";
 import { getPersonalizedConfig } from "../utils/personalization-engine.js";
 import { getSupersetGroups } from "../utils/plan-engine.js";
+import { useIsMobile } from "../hooks/useIsMobile.js";
 import { PatternBadge, cardStyle } from "./shared.jsx";
 import GymMode from "./GymMode.jsx";
 import WorkoutComplete from "./WorkoutComplete.jsx";
@@ -99,6 +100,7 @@ function SetPill({ set, idx, logged, accentColor }) {
 
 export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   const t = useTheme();
+  const isMobile = useIsMobile();
   // Use stable workoutId as the log key (survives shifts/reordering)
   const dayKey = day.workoutId || `${planId || "legacy"}:${day.dayNum}`;
 
@@ -254,14 +256,16 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
       </button>
 
       {/* Header */}
-      <div style={{ 
-        display: "flex", 
-        justifyContent: "space-between", 
-        alignItems: "flex-start", 
-        marginBottom: 32,
+      <div style={{
+        display: "flex",
+        flexDirection: isMobile ? "column" : "row",
+        justifyContent: "space-between",
+        alignItems: isMobile ? "stretch" : "flex-start",
+        marginBottom: isMobile ? 20 : 32,
+        gap: isMobile ? 16 : 0,
       }}>
         <div>
-          <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, marginBottom: 8 }}>
             {onPrevDay && (
               <button onClick={onPrevDay} style={{
                 width: 32, height: 32, borderRadius: 8, border: `1px solid ${t.border}`,
@@ -274,7 +278,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
               </button>
             )}
             <h2 style={{
-              fontSize: 28,
+              fontSize: isMobile ? 22 : 28,
               fontWeight: 600,
               color: t.text,
               letterSpacing: -0.5,
@@ -307,27 +311,27 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
               </span>
             )}
           </div>
-          <p style={{ 
-            fontSize: 14, 
-            color: t.textDim, 
+          <p style={{
+            fontSize: isMobile ? 12 : 14,
+            color: t.textDim,
             margin: 0,
             display: "flex",
             alignItems: "center",
-            gap: 12,
+            gap: isMobile ? 6 : 12,
+            flexWrap: "wrap",
           }}>
             <span>{DAY_NAMES[day.date.getDay()]}, {MO_NAMES[day.date.getMonth()]} {day.date.getDate()}</span>
             <span style={{ color: t.border }}>|</span>
             <span>{day.exercises.length} exercises</span>
             <span style={{ color: t.border }}>|</span>
             <span>{totalSets} sets</span>
-            <span style={{ color: t.border }}>|</span>
-            <span>{getDayVol(day).toLocaleString()} lbs</span>
+            {!isMobile && <><span style={{ color: t.border }}>|</span><span>{getDayVol(day).toLocaleString()} lbs</span></>}
           </p>
         </div>
-        <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+        <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
           {isToday ? (
             <>
-              {hasLogs && (
+              {hasLogs && !isMobile && (
                 <button
                   onClick={clearLogs}
                   style={{
@@ -358,6 +362,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
                     fontWeight: 600,
                     cursor: "pointer",
                     transition: "all 0.15s ease",
+                    flex: isMobile ? 1 : "none",
                   }}
                 >
                   Edit Log
@@ -375,6 +380,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
                     fontWeight: 600,
                     cursor: "pointer",
                     transition: "all 0.15s ease",
+                    flex: isMobile ? 1 : "none",
                   }}
                 >
                   {hasLogs ? "Resume Workout" : "Start Workout"}
