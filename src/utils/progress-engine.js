@@ -4,9 +4,13 @@
  */
 
 import { EXERCISES } from "../data/exercise-data.js";
-import { getWorkoutLogKey } from "./storage.js";
 
 /* ── Helpers ─────────────────────────────────────────────────── */
+
+/** Resolve the log key for a day: workoutId if available, else legacy planId:dayNum */
+function dayLogKey(day, planId) {
+  return day.workoutId || `${planId || "legacy"}:${day.dayNum}`;
+}
 
 function est1RM(w, reps) {
   if (!w || !reps) return 0;
@@ -38,7 +42,7 @@ export function getWorkoutHistory(logs, monthData, planId) {
   monthData.forEach(week => {
     week.days.forEach(day => {
       if (day.isRest) return;
-      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayKey = dayLogKey(day, planId);
       const dayLog = logs[dayKey];
       if (!dayLog || Object.keys(dayLog).length === 0) return;
 
@@ -75,7 +79,7 @@ export function getExerciseHistory(logs, monthData, planId) {
   monthData.forEach(week => {
     week.days.forEach(day => {
       if (day.isRest) return;
-      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayKey = dayLogKey(day, planId);
       const dayLog = logs[dayKey];
       if (!dayLog || Object.keys(dayLog).length === 0) return;
 
@@ -146,7 +150,7 @@ export function getWeeklyVolumeTrend(logs, monthData, planId) {
     week.days.forEach(day => {
       if (day.isRest) return;
       totalSets += day.exercises.reduce((s, e) => s + e.sets.length, 0);
-      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayKey = dayLogKey(day, planId);
       const dayLog = logs[dayKey];
       if (!dayLog) return;
       completedSets += Object.keys(dayLog).length;
@@ -167,7 +171,7 @@ export function getMuscleTrend(logs, monthData, planId) {
     const weekMuscle = {};
     week.days.forEach(day => {
       if (day.isRest) return;
-      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayKey = dayLogKey(day, planId);
       const dayLog = logs[dayKey];
       if (!dayLog || Object.keys(dayLog).length === 0) return;
 
@@ -200,7 +204,7 @@ export function getCompletionRate(logs, monthData, planId) {
     week.days.forEach(day => {
       if (day.isRest) return;
       trainingDays++;
-      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayKey = dayLogKey(day, planId);
       const dayLog = logs[dayKey];
       if (dayLog && Object.keys(dayLog).length > 0) completedDays++;
     });
@@ -227,7 +231,7 @@ export function detectMissedWorkouts(logs, monthData, planId) {
       dayDate.setHours(0, 0, 0, 0);
       // Only check past days (not today or future)
       if (dayDate >= now) return;
-      const dayKey = getWorkoutLogKey(planId, day.dayNum);
+      const dayKey = dayLogKey(day, planId);
       const dayLog = logs[dayKey];
       if (!dayLog || Object.keys(dayLog).length === 0) {
         missed.push({
@@ -265,7 +269,7 @@ export function getOverviewStats(logs, monthData, planId) {
 
   for (let i = allTrainingDays.length - 1; i >= 0; i--) {
     const day = allTrainingDays[i];
-    const dayKey = getWorkoutLogKey(planId, day.dayNum);
+    const dayKey = dayLogKey(day, planId);
     const dayLog = logs[dayKey];
     if (dayLog && Object.keys(dayLog).length > 0) {
       streak++;

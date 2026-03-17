@@ -14,7 +14,11 @@ export default function MonthView({ onWeek, onDay }) {
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
   const logs = useMemo(() => loadWorkoutLogs(), []);
-  const dayHasLogs = (day) => Object.keys(logs).some(k => k.endsWith(`:${day.dayNum}`));
+  const dayHasLogs = (day) => {
+    // Use stable workoutId if available, fall back to legacy dayNum matching
+    if (day.workoutId) return !!logs[day.workoutId];
+    return Object.keys(logs).some(k => k.endsWith(`:${day.dayNum}`));
+  };
 
   return (
     <div>
