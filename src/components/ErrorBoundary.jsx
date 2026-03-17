@@ -1,7 +1,9 @@
 import { Component } from "react";
-import { themes } from "../context/theme.js";
+import { ThemeContext, themes } from "../context/theme.js";
 
 export default class ErrorBoundary extends Component {
+  static contextType = ThemeContext;
+
   constructor(props) {
     super(props);
     this.state = { hasError: false, error: null };
@@ -18,7 +20,7 @@ export default class ErrorBoundary extends Component {
   render() {
     if (!this.state.hasError) return this.props.children;
 
-    const t = themes.dark;
+    const t = this.context || themes.dark;
     return (
       <div style={{ padding: 60, textAlign: "center", maxWidth: 480, margin: "0 auto" }}>
         <div style={{ fontSize: 48, marginBottom: 16 }}>{"!!"}</div>

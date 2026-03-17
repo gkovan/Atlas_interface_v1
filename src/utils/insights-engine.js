@@ -36,7 +36,7 @@ function detectNewPRs(report, previousPRs) {
         category: CATEGORY.CELEBRATION,
         priority: PRIORITY.HIGH,
         title: "New weight PR!",
-        message: `${pr.weight.value} lbs — a new personal best.`,
+        message: `${pr.weight.value} lbs - a new personal best.`,
         exerciseId: exId,
         metric: "weight",
         value: pr.weight.value,
@@ -155,7 +155,7 @@ function detectVolumeDrift(report) {
       category: CATEGORY.WARNING,
       priority: PRIORITY.MEDIUM,
       title: "Volume falling short",
-      message: `${top.join(", ")}${significantlyUnder.length > 3 ? ` and ${significantlyUnder.length - 3} more` : ""} — actual training volume is well below what's planned. Try to complete all prescribed sets.`,
+      message: `${top.join(", ")}${significantlyUnder.length > 3 ? ` and ${significantlyUnder.length - 3} more` : ""} - actual training volume is well below what's planned. Try to complete all prescribed sets.`,
       muscles: significantlyUnder,
     });
   }
@@ -167,7 +167,7 @@ function detectVolumeDrift(report) {
       category: CATEGORY.INFO,
       priority: PRIORITY.LOW,
       title: "Exceeding planned volume",
-      message: `${top.join(", ")} — you're doing more than planned. If recovery is fine, this is okay. If you're feeling run down, stick to the plan.`,
+      message: `${top.join(", ")} - you're doing more than planned. If recovery is fine, this is okay. If you're feeling run down, stick to the plan.`,
       muscles: significantlyOver,
     });
   }
@@ -187,7 +187,7 @@ function detectConsistencyIssues(report) {
       category: CATEGORY.WARNING,
       priority: PRIORITY.HIGH,
       title: "Consistency is low",
-      message: `Only ${pct}% of planned sessions completed. Consistency beats intensity — even partial workouts count. Consider reducing training days to a number you can sustain.`,
+      message: `Only ${pct}% of planned sessions completed. Consistency beats intensity. Even partial workouts count. Consider reducing training days to a number you can sustain.`,
       metric: "completion",
       value: pct,
     });
@@ -218,7 +218,7 @@ function detectPlanQualityIssues(report) {
       category: CATEGORY.WARNING,
       priority: PRIORITY.HIGH,
       title: "Major imbalance in your plan",
-      message: `Your plan ${balance.patternBalance.label === "no pull" ? "has no pulling movements — add rows or pulldowns" : "has no pushing movements — add pressing exercises"} to prevent muscle imbalances.`,
+      message: `Your plan ${balance.patternBalance.label === "no pull" ? "has no pulling movements. Add rows or pulldowns" : "has no pushing movements. Add pressing exercises"} to prevent muscle imbalances.`,
     });
   }
 

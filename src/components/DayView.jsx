@@ -104,6 +104,8 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   const [sessionActive, setSessionActive] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
   const [sessionMeta, setSessionMeta] = useState(() => loadSessionMeta(dayKey));
+  // Keep a ref so endSession always reads the latest startTime (avoids stale closures)
+  const sessionMetaRef = useRef(sessionMeta);
   const [logged, setLogged] = useState(() => {
     const all = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
     return all[dayKey] || {};
@@ -120,7 +122,9 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
       skipSaveRef.current = true;
       const all = migrateLegacyWorkoutLog(day.dayNum, planId, loadWorkoutLogs());
       setLogged(all[dayKey] || {});
-      setSessionMeta(loadSessionMeta(dayKey));
+      const newMeta = loadSessionMeta(dayKey);
+      setSessionMeta(newMeta);
+      sessionMetaRef.current = newMeta;
       setSessionActive(false);
     }
   }, [dayKey, day.dayNum, planId]);
@@ -165,12 +169,20 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
     const meta = existing || { startTime: new Date().toISOString() };
     saveSessionMeta(dayKey, meta);
     setSessionMeta(meta);
+    sessionMetaRef.current = meta;
     setSessionActive(true);
   };
 
   const [sessionEnded, setSessionEnded] = useState(false);
+  // Store final duration so it survives sessionMeta being cleared
+  const [finalDuration, setFinalDuration] = useState(0);
 
   const endSession = () => {
+    // Use ref to avoid stale closure — always reads the latest startTime
+    const meta = sessionMetaRef.current;
+    if (meta?.startTime) {
+      setFinalDuration(Math.floor((new Date() - new Date(meta.startTime)) / 1000));
+    }
     setSessionActive(false);
     setSessionEnded(true);
     // Clear session meta so it can't be "resumed" — session is final
@@ -201,7 +213,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
         <WorkoutComplete
           completedSets={completedSets}
           totalSets={totalSets}
-          duration={sessionMeta?.startTime ? Math.floor((new Date() - new Date(sessionMeta.startTime)) / 1000) : 0}
+          duration={finalDuration}
           onClose={() => setShowCelebration(false)}
         />
       )}

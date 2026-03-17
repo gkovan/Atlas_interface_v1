@@ -281,6 +281,7 @@ export function saveDismissedShifts(shifts) {
   try {
     localStorage.setItem(DISMISSED_KEY, JSON.stringify(shifts));
   } catch { /* */ }
+  cloudUpsert("dismissed_shifts", { data: shifts });
 }
 
 /** Prune dismissed shift IDs that don't belong to the current plan or reference
@@ -382,6 +383,7 @@ export async function pullFromCloud(userId) {
     supabase.from("plans").select("data").eq("user_id", userId).single(),
     supabase.from("workout_logs").select("data").eq("user_id", userId).single(),
     supabase.from("session_meta").select("data").eq("user_id", userId).single(),
+    supabase.from("dismissed_shifts").select("data").eq("user_id", userId).single(),
   ]);
 
   let cloudTheme = null;
@@ -414,6 +416,11 @@ export async function pullFromCloud(userId) {
     try { localStorage.setItem(KEYS.sessions, JSON.stringify(results[3].value.data.data)); } catch {}
   }
 
+  // Dismissed shifts
+  if (results[4].status === "fulfilled" && results[4].value.data?.data) {
+    try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(results[4].value.data.data)); } catch {}
+  }
+
   return cloudTheme;
 }
 
@@ -428,11 +435,13 @@ export async function pushToCloud(userId) {
   const profile = loadProfile();
   let sessions = {};
   try { const raw = localStorage.getItem(KEYS.sessions); sessions = raw ? JSON.parse(raw) : {}; } catch {}
+  const dismissedShifts = loadDismissedShifts();
 
   await Promise.allSettled([
     supabase.from("profiles").upsert({ id: userId, theme, profile_data: profile }),
     plan ? supabase.from("plans").upsert({ user_id: userId, data: plan, updated_at: new Date().toISOString() }) : Promise.resolve(),
     Object.keys(logs).length > 0 ? supabase.from("workout_logs").upsert({ user_id: userId, data: logs, updated_at: new Date().toISOString() }) : Promise.resolve(),
     Object.keys(sessions).length > 0 ? supabase.from("session_meta").upsert({ user_id: userId, data: sessions, updated_at: new Date().toISOString() }) : Promise.resolve(),
+    dismissedShifts.length > 0 ? supabase.from("dismissed_shifts").upsert({ user_id: userId, data: dismissedShifts, updated_at: new Date().toISOString() }) : Promise.resolve(),
   ]);
 }

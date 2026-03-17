@@ -353,7 +353,7 @@ export default function ProfilePage({ onBack }) {
             ))}
           </div>
         ) : (
-          <div style={{ fontSize: 12, color: t.textDim, marginBottom: 12 }}>Standard baseline — no adjustments active.</div>
+          <div style={{ fontSize: 12, color: t.textDim, marginBottom: 12 }}>Standard baseline, no adjustments active.</div>
         )}
         <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
           {liveTiers.priority.length > 0 && (

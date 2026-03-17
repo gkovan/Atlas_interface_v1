@@ -389,7 +389,7 @@ export function getPersonalizedAlerts(planAnalysis, config) {
         title: eff === 0 ? `${muscle} not being trained` : `${muscle} needs more volume`,
         message: eff === 0
           ? `No sets targeting ${muscle}. Aim for at least ${Math.round(lm.mev)} sets per week.`
-          : `~${got} sets/week — below the minimum for consistent progress (${Math.round(lm.mev)}+ sets/week).`,
+          : `~${got} sets/week, below the minimum for consistent progress (${Math.round(lm.mev)}+ sets/week).`,
       });
     }
 
@@ -450,7 +450,7 @@ export function describeTier(muscle, config) {
     case "supporting":
       return `Supporting muscle (${goalLabel} goal)`;
     case "maintenance":
-      return `Maintenance muscle — indirect volume sufficient`;
+      return `Maintenance muscle, indirect volume sufficient`;
     case "excluded":
       return `Excluded (injury)`;
     default:

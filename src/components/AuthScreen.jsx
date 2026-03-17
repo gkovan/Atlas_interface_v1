@@ -154,7 +154,7 @@ export default function AuthScreen({ themeMode, onToggleTheme, onDemoMode }) {
           Try Demo
         </button>
         <p style={{ textAlign: "center", fontSize: 11, color: t.textFaint, marginTop: -4 }}>
-          Explore Atlas with sample data — no account needed
+          Explore Atlas with sample data, no account needed
         </p>
       </form>
     </div>

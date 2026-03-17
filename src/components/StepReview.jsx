@@ -41,9 +41,9 @@ export default function StepReview({ plan }) {
   return (
     <div>
       <h2 style={{ fontSize: 22, fontWeight: 800, marginBottom: 4 }}>Review Your Plan</h2>
-      <p style={{ fontSize: 13, color: t.textDim, marginBottom: 24 }}>{plan.weeks}-week {plan.splitName} mesocycle.</p>
+      <p style={{ fontSize: 13, color: t.textDim, marginBottom: 24 }}>{plan.weeks}-week {plan.splitName} program.</p>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 12, marginBottom: 24 }}>
-        {[{ l: "Training Days", v: `${trainDays}/wk`, c: "#22C55E" }, { l: "Exercises", v: totalEx, c: "#3B82F6" }, { l: "Weekly Sets", v: totalSets, c: "#F59E0B" }, { l: "Mesocycle", v: `${plan.weeks} wks`, c: "#8B5CF6" }].map(c => <div key={c.l} style={{ background: t.surface, borderRadius: 12, padding: 20, textAlign: "center" }}><div style={{ fontSize: 24, fontWeight: 700, color: c.c }}>{c.v}</div><div style={{ fontSize: 11, color: t.textDim, marginTop: 4 }}>{c.l}</div></div>)}
+        {[{ l: "Training Days", v: `${trainDays}/wk`, c: "#22C55E" }, { l: "Exercises", v: totalEx, c: "#3B82F6" }, { l: "Weekly Sets", v: totalSets, c: "#F59E0B" }, { l: "Duration", v: `${plan.weeks} wks`, c: "#8B5CF6" }].map(c => <div key={c.l} style={{ background: t.surface, borderRadius: 12, padding: 20, textAlign: "center" }}><div style={{ fontSize: 24, fontWeight: 700, color: c.c }}>{c.v}</div><div style={{ fontSize: 11, color: t.textDim, marginTop: 4 }}>{c.l}</div></div>)}
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 8, marginBottom: 24 }}>
         {wt.map((day, i) => <div key={i} style={{ background: day.isRest ? t.surface2 : t.surface, borderRadius: 12, padding: 16, minHeight: 100, opacity: day.isRest ? 0.5 : 1 }}><div style={{ fontSize: 9, color: t.textFaint, marginBottom: 4 }}>{DAY_NAMES[(i + 1) % 7]}</div><div style={{ fontSize: 13, fontWeight: 700, color: t.text, marginBottom: 6 }}>{day.label}</div>{!day.isRest && day.exercises.slice(0, 3).map((e, ei) => <div key={ei} style={{ fontSize: 9, color: t.textDim, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{EXERCISES[e.id]?.name}</div>)}{day.isRest && <div style={{ fontSize: 22, marginTop: 8 }}>😴</div>}</div>)}
@@ -63,7 +63,7 @@ export default function StepReview({ plan }) {
         )}
         {goalLabel && (
           <div style={{ fontSize: 10, color: t.textFaint, marginTop: 8, textAlign: "center", fontStyle: "italic" }}>
-            Scores weighted by your {goalLabel} goal — priority muscles count more
+            Scores weighted by your {goalLabel} goal. Priority muscles count more
           </div>
         )}
       </div>
