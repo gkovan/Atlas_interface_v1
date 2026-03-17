@@ -33,6 +33,27 @@ create table if not exists session_meta (
   updated_at timestamptz default now()
 );
 
+-- 5. Dismissed shifts (tracks declined reschedule prompts)
+create table if not exists dismissed_shifts (
+  user_id uuid references auth.users on delete cascade primary key,
+  data jsonb not null default '[]'::jsonb,
+  updated_at timestamptz default now()
+);
+
+-- 6. Workout history (archived logs from previous plans)
+create table if not exists workout_history (
+  user_id uuid references auth.users on delete cascade primary key,
+  data jsonb not null default '[]'::jsonb,
+  updated_at timestamptz default now()
+);
+
+-- 7. Time off (user-defined rest periods / vacation ranges)
+create table if not exists time_off (
+  user_id uuid references auth.users on delete cascade primary key,
+  data jsonb not null default '[]'::jsonb,
+  updated_at timestamptz default now()
+);
+
 -- ============================================================
 -- Row Level Security — users can only access their own data
 -- ============================================================
@@ -41,6 +62,9 @@ alter table profiles enable row level security;
 alter table plans enable row level security;
 alter table workout_logs enable row level security;
 alter table session_meta enable row level security;
+alter table dismissed_shifts enable row level security;
+alter table workout_history enable row level security;
+alter table time_off enable row level security;
 
 -- Profiles
 create policy "Users can view own profile"
@@ -73,6 +97,24 @@ create policy "Users can insert own sessions"
   on session_meta for insert with check (auth.uid() = user_id);
 create policy "Users can update own sessions"
   on session_meta for update using (auth.uid() = user_id);
+
+-- Dismissed shifts
+create policy "Users can manage own dismissed_shifts"
+  on dismissed_shifts for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Workout history
+create policy "Users can manage own workout_history"
+  on workout_history for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+
+-- Time off
+create policy "Users can manage own time_off"
+  on time_off for all
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
 
 -- ============================================================
 -- Auto-create profile row on signup
