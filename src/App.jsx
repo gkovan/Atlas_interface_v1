@@ -16,6 +16,7 @@ import AIInsights from "./components/AIInsights.jsx";
 import Onboarding from "./components/Onboarding.jsx";
 import ProfilePage from "./components/ProfilePage.jsx";
 import DashboardHome from "./components/DashboardHome.jsx";
+import RoadmapPlanner from "./components/RoadmapPlanner.jsx";
 
 /* ── Main App ─────────────────────────────────────────────────── */
 export default function App() {
@@ -334,6 +335,10 @@ export default function App() {
 
         <Route path="/profile" element={
           <ProfilePage onBack={() => navigate(hasSavedPlan() ? "/dashboard" : "/")} />
+        } />
+
+        <Route path="/roadmap" element={
+          <RoadmapPlanner onBack={() => navigate(-1)} />
         } />
 
         <Route path="*" element={<Navigate to="/" replace />} />
