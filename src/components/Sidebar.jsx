@@ -228,7 +228,6 @@ export default function Sidebar({ weekIdx, viewLevel, curWeek, curDay, plan }) {
 
   // Weekly streak: count consecutive weeks (most recent first) with at least 1 logged workout
   const logs = loadWorkoutLogs();
-  const logKeys = Object.keys(logs);
   let streak = 0;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -238,9 +237,11 @@ export default function Sidebar({ weekIdx, viewLevel, curWeek, curDay, plan }) {
     lastDayOfWeek.setHours(0, 0, 0, 0);
     // Skip future weeks
     if (wk.days[0].date > today) continue;
-    const hasLog = wk.days.some((d, di) => {
-      const key = `${plan?.id || "plan"}_day${d.dayNum}`;
-      return logKeys.some(k => k.includes(`day${d.dayNum}`));
+    const hasLog = wk.days.some(d => {
+      if (d.isRest) return false;
+      // Use workoutId if available, fall back to legacy key matching
+      if (d.workoutId) return !!logs[d.workoutId];
+      return Object.keys(logs).some(k => k.endsWith(`:${d.dayNum}`));
     });
     if (hasLog) streak++;
     else break;
@@ -298,7 +299,11 @@ export default function Sidebar({ weekIdx, viewLevel, curWeek, curDay, plan }) {
           }
           const curWk = MONTH[curWeekIdx];
           const wkTrainDays = curWk.days.filter(d => !d.isRest).length;
-          const loggedDays = curWk.days.filter(d => !d.isRest && logKeys.some(k => k.includes(`day${d.dayNum}`) || k.endsWith(`:${d.dayNum}`))).length;
+          const loggedDays = curWk.days.filter(d => {
+            if (d.isRest) return false;
+            if (d.workoutId) return !!logs[d.workoutId];
+            return Object.keys(logs).some(k => k.endsWith(`:${d.dayNum}`));
+          }).length;
           return (
             <div>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>

@@ -18,6 +18,7 @@ const KEYS = {
   sessions: `${PREFIX}sessions`,
   profile: `${PREFIX}profile`,
   history: `${PREFIX}history`,
+  monthData: `${PREFIX}month_data`,
 };
 
 /* ── Helpers ──────────────────────────────────────────────────── */
@@ -95,8 +96,17 @@ export function saveWorkoutLogs(logs) {
 }
 
 
-export function getWorkoutLogKey(planId, dayNum) {
-  const pid = planId || "legacy";
+/**
+ * Workout log key — uses stable workoutId when available, falls back to
+ * legacy planId:dayNum format for backward compatibility.
+ */
+export function getWorkoutLogKey(workoutIdOrPlanId, dayNum) {
+  if (dayNum === undefined) {
+    // New format: workoutId is the key
+    return workoutIdOrPlanId;
+  }
+  // Legacy format: planId:dayNum
+  const pid = workoutIdOrPlanId || "legacy";
   return `${pid}:${dayNum}`;
 }
 
@@ -109,6 +119,87 @@ export function migrateLegacyWorkoutLog(dayNum, planId, logs) {
     return migrated;
   }
   return logs;
+}
+
+/* ── Month Data (persisted schedule with stable workoutIds) ───── */
+
+export function loadMonthData() {
+  try {
+    const raw = localStorage.getItem(KEYS.monthData);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Rehydrate date strings back into Date objects
+    if (parsed && Array.isArray(parsed)) {
+      parsed.forEach(week => {
+        if (week.days) {
+          week.days.forEach(day => {
+            if (day.date && !(day.date instanceof Date)) {
+              day.date = new Date(day.date);
+            }
+          });
+        }
+      });
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function saveMonthData(monthData) {
+  try {
+    localStorage.setItem(KEYS.monthData, JSON.stringify(monthData));
+  } catch { /* */ }
+  cloudUpsert("month_data", { data: monthData });
+}
+
+/**
+ * One-time migration: convert logs keyed by planId:dayNum to workoutId keys.
+ * Call on first load after monthData gets workoutIds.
+ * Returns true if any migration was performed.
+ */
+export function migrateLogsToWorkoutIds(monthData, planId) {
+  const logs = loadWorkoutLogs();
+  const migrated = { ...logs };
+  let changed = false;
+
+  monthData.forEach(week => {
+    week.days.forEach(day => {
+      if (day.isRest || !day.workoutId) return;
+      // Already migrated if the workoutId key exists
+      if (migrated[day.workoutId]) return;
+
+      // Try planId:dayNum key
+      const scopedKey = `${planId}:${day.dayNum}`;
+      // Try bare dayNum key (very old format)
+      const legacyKey = String(day.dayNum);
+
+      if (migrated[scopedKey] && Object.keys(migrated[scopedKey]).length > 0) {
+        migrated[day.workoutId] = migrated[scopedKey];
+        delete migrated[scopedKey];
+        changed = true;
+      } else if (migrated[legacyKey] && Object.keys(migrated[legacyKey]).length > 0) {
+        migrated[day.workoutId] = migrated[legacyKey];
+        delete migrated[legacyKey];
+        changed = true;
+      }
+    });
+  });
+
+  if (changed) {
+    saveWorkoutLogs(migrated);
+  }
+  return changed;
+}
+
+/**
+ * Check if monthData has workoutIds (i.e., has been built with the new format).
+ */
+export function monthDataHasWorkoutIds(monthData) {
+  if (!monthData || !monthData.length) return false;
+  return monthData.some(week =>
+    week.days.some(day => !day.isRest && day.workoutId)
+  );
 }
 
 /* ── Workout History (persists across plan switches) ──────────── */
@@ -135,11 +226,22 @@ export function saveWorkoutHistory(history) {
  */
 export function archiveCurrentLogs(planId, splitName) {
   const logs = loadWorkoutLogs();
+  // Collect workoutIds from the persisted monthData to identify current plan's logs
+  const currentWorkoutIds = new Set();
+  const savedMonth = loadMonthData();
+  if (savedMonth) {
+    savedMonth.forEach(week => {
+      week.days.forEach(day => {
+        if (day.workoutId) currentWorkoutIds.add(day.workoutId);
+      });
+    });
+  }
+
   // Separate this plan's logs from others
   const planLogs = {};
   const remainingLogs = {};
   Object.entries(logs).forEach(([key, data]) => {
-    if (key.startsWith(`${planId}:`)) {
+    if (key.startsWith(`${planId}:`) || currentWorkoutIds.has(key)) {
       planLogs[key] = data;
     } else {
       remainingLogs[key] = data;
@@ -157,6 +259,8 @@ export function archiveCurrentLogs(planId, splitName) {
   saveWorkoutHistory(history);
   // Remove archived keys from active logs
   saveWorkoutLogs(remainingLogs);
+  // Clear persisted monthData since we're switching plans
+  try { localStorage.removeItem(KEYS.monthData); } catch {}
 }
 
 /* ── Session Metadata ─────────────────────────────────────────── */
@@ -337,6 +441,7 @@ export function exitDemoMode() {
   // Clear all atlas data seeded by demo
   Object.values(KEYS).forEach(k => { try { localStorage.removeItem(k); } catch {} });
   try { localStorage.removeItem(DEMO_KEY); } catch {}
+  try { localStorage.removeItem(DISMISSED_KEY); } catch {}
 }
 
 export function seedDemoData() {
@@ -384,6 +489,7 @@ export async function pullFromCloud(userId) {
     supabase.from("workout_logs").select("data").eq("user_id", userId).single(),
     supabase.from("session_meta").select("data").eq("user_id", userId).single(),
     supabase.from("dismissed_shifts").select("data").eq("user_id", userId).single(),
+    supabase.from("month_data").select("data").eq("user_id", userId).single(),
   ]);
 
   let cloudTheme = null;
@@ -421,6 +527,11 @@ export async function pullFromCloud(userId) {
     try { localStorage.setItem(DISMISSED_KEY, JSON.stringify(results[4].value.data.data)); } catch {}
   }
 
+  // Month data (persisted schedule with workoutIds)
+  if (results[5].status === "fulfilled" && results[5].value.data?.data) {
+    try { localStorage.setItem(KEYS.monthData, JSON.stringify(results[5].value.data.data)); } catch {}
+  }
+
   return cloudTheme;
 }
 
@@ -437,11 +548,15 @@ export async function pushToCloud(userId) {
   try { const raw = localStorage.getItem(KEYS.sessions); sessions = raw ? JSON.parse(raw) : {}; } catch {}
   const dismissedShifts = loadDismissedShifts();
 
+  let monthDataLocal = null;
+  try { const raw = localStorage.getItem(KEYS.monthData); monthDataLocal = raw ? JSON.parse(raw) : null; } catch {}
+
   await Promise.allSettled([
     supabase.from("profiles").upsert({ id: userId, theme, profile_data: profile }),
     plan ? supabase.from("plans").upsert({ user_id: userId, data: plan, updated_at: new Date().toISOString() }) : Promise.resolve(),
     Object.keys(logs).length > 0 ? supabase.from("workout_logs").upsert({ user_id: userId, data: logs, updated_at: new Date().toISOString() }) : Promise.resolve(),
     Object.keys(sessions).length > 0 ? supabase.from("session_meta").upsert({ user_id: userId, data: sessions, updated_at: new Date().toISOString() }) : Promise.resolve(),
     dismissedShifts.length > 0 ? supabase.from("dismissed_shifts").upsert({ user_id: userId, data: dismissedShifts, updated_at: new Date().toISOString() }) : Promise.resolve(),
+    monthDataLocal ? supabase.from("month_data").upsert({ user_id: userId, data: monthDataLocal, updated_at: new Date().toISOString() }) : Promise.resolve(),
   ]);
 }

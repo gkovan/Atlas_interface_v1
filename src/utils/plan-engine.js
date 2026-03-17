@@ -5,6 +5,12 @@ import { getPlanEngineThresholds } from "../data/rules-knowledge-base.js";
 
 const PLAN_THRESHOLDS = getPlanEngineThresholds();
 
+/** Generate a stable workout identity. */
+function generateWorkoutId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return "wk_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 10);
+}
+
 export function createPlanId() {
   return `plan_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -61,6 +67,7 @@ export function buildMonthFromPlan(plan) {
         });
         return {
           dayNum: wi * 7 + di + 1,
+          workoutId: isRest ? null : generateWorkoutId(),
           date: new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate() + wi * 7 + di),
           label: isRest ? "Rest" : day.label,
           isRest,
@@ -189,16 +196,17 @@ export function shiftMissedWorkout(monthData, missedWeekIdx, missedDayIdx) {
 
   if (tail.length <= 1) return { monthData: updated, shiftedCount: 0 };
 
-  // Save the workout content (label, exercises, isRest, etc.) for each slot
+  // Save the workout content (label, exercises, isRest, workoutId) for each slot
   const contents = tail.map(({ wi, di }) => {
     const d = updated[wi].days[di];
-    return { label: d.label, isRest: d.isRest, exercises: d.exercises, supersetGroup: d.supersetGroup };
+    return { label: d.label, isRest: d.isRest, exercises: d.exercises, workoutId: d.workoutId, supersetGroup: d.supersetGroup };
   });
 
   // Mark the missed day as rest
   const missedSlot = tail[0];
   updated[missedSlot.wi].days[missedSlot.di] = {
     dayNum: missedDay.dayNum,
+    workoutId: null, // rest days have no workout identity
     date: missedDay.date,
     label: "Rest",
     isRest: true,
@@ -208,6 +216,7 @@ export function shiftMissedWorkout(monthData, missedWeekIdx, missedDayIdx) {
 
   // Shift each subsequent day's content forward by one position
   // Day at tail[1] gets contents[0] (the missed workout), tail[2] gets contents[1], etc.
+  // workoutId moves WITH the content so logs stay attached to the correct workout.
   let shiftedCount = 0;
   for (let i = 1; i < tail.length; i++) {
     const { wi, di } = tail[i];
@@ -216,6 +225,7 @@ export function shiftMissedWorkout(monthData, missedWeekIdx, missedDayIdx) {
     updated[wi].days[di] = {
       dayNum: slot.dayNum,
       date: slot.date,
+      workoutId: prev.workoutId, // follows the workout, not the slot
       label: prev.label,
       isRest: prev.isRest,
       exercises: prev.exercises,
@@ -267,10 +277,10 @@ export function applyTimeOff(monthData, fromDate, toDate) {
     }
   }
 
-  // Save workout content for each slot
+  // Save workout content for each slot (workoutId follows the content)
   const contents = tail.map(({ wi, di }) => {
     const d = updated[wi].days[di];
-    return { label: d.label, isRest: d.isRest, exercises: d.exercises };
+    return { label: d.label, isRest: d.isRest, exercises: d.exercises, workoutId: d.workoutId };
   });
 
   // Determine which tail indices fall within the time-off range
@@ -286,6 +296,7 @@ export function applyTimeOff(monthData, fromDate, toDate) {
     const slot = updated[wi].days[di];
     updated[wi].days[di] = {
       dayNum: slot.dayNum,
+      workoutId: null,
       date: slot.date,
       label: "Rest (Time Off)",
       isRest: true,
@@ -307,6 +318,7 @@ export function applyTimeOff(monthData, fromDate, toDate) {
       updated[wi].days[di] = {
         dayNum: slot.dayNum,
         date: slot.date,
+        workoutId: content.workoutId,
         label: content.label,
         isRest: content.isRest,
         exercises: content.exercises,
@@ -317,6 +329,7 @@ export function applyTimeOff(monthData, fromDate, toDate) {
       updated[wi].days[di] = {
         dayNum: slot.dayNum,
         date: slot.date,
+        workoutId: null,
         label: "Rest",
         isRest: true,
         exercises: [],

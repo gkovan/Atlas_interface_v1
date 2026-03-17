@@ -18,8 +18,8 @@ function makeLogs(monthData, planId, { fillRate = 1.0, weight = 100, reps = 10 }
     week.days.forEach(day => {
       if (day.isRest) return;
       if (fillRate < 1.0 && Math.random() > fillRate) return;
-      // Key format must match getWorkoutLogKey: `${planId}:${dayNum}`
-      const key = `${planId}:${day.dayNum}`;
+      // Use workoutId if available, fall back to legacy planId:dayNum
+      const key = day.workoutId || `${planId}:${day.dayNum}`;
       const dayLog = {};
       day.exercises.forEach((ex, ei) => {
         ex.sets.forEach((_, si) => {

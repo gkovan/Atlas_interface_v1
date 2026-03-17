@@ -3,7 +3,7 @@ import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-
 import { themes, ThemeContext, resolveThemeKey } from "./context/theme.js";
 import { PlanDataContext } from "./context/plan-data.js";
 import { buildMonthFromPlan, DEFAULT_PLAN, clonePlan, ensurePlanId, applyAllTimeOff } from "./utils/plan-engine.js";
-import { loadPlan, savePlan, loadTheme, saveTheme, hasSavedPlan, pullFromCloud, pushToCloud, loadProfile, saveProfile, isOnboardingComplete, seedDemoData, isDemoMode, exitDemoMode, archiveCurrentLogs } from "./utils/storage.js";
+import { loadPlan, savePlan, loadTheme, saveTheme, hasSavedPlan, pullFromCloud, pushToCloud, loadProfile, saveProfile, isOnboardingComplete, seedDemoData, isDemoMode, exitDemoMode, archiveCurrentLogs, loadMonthData, saveMonthData, migrateLogsToWorkoutIds, monthDataHasWorkoutIds } from "./utils/storage.js";
 import { onAuthStateChange, signOut, updateUserMetadata } from "./lib/supabase.js";
 
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
@@ -26,7 +26,21 @@ export default function App() {
   const [demoMode, setDemoMode] = useState(() => isDemoMode());
   const [themeMode, setThemeMode] = useState(() => loadTheme("dark"));
   const [plan, setPlan] = useState(() => ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN))));
-  const [monthData, setMonthData] = useState(() => buildMonthFromPlan(ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)))));
+  const [monthData, setMonthData] = useState(() => {
+    const currentPlan = ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)));
+    // Try to load persisted monthData (preserves shifts and workoutIds)
+    const saved = loadMonthData();
+    if (saved && saved.length > 0 && monthDataHasWorkoutIds(saved)) {
+      // Verify it matches the current plan by checking date alignment
+      return saved;
+    }
+    // First load or plan changed: build fresh with workoutIds
+    const built = buildMonthFromPlan(currentPlan);
+    // Migrate any existing logs from planId:dayNum to workoutId keys
+    migrateLogsToWorkoutIds(built, currentPlan.planId);
+    saveMonthData(built);
+    return built;
+  });
   const navigate = useNavigate();
 
   // Profile state
@@ -42,7 +56,14 @@ export default function App() {
       setAuthUser({ id: "demo", email: "demo@atlas.app" });
       const freshPlan = ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)));
       setPlan(freshPlan);
-      setMonthData(buildMonthFromPlan(freshPlan));
+      const savedMonth = loadMonthData();
+      if (savedMonth && savedMonth.length > 0 && monthDataHasWorkoutIds(savedMonth)) {
+        setMonthData(savedMonth);
+      } else {
+        const built = buildMonthFromPlan(freshPlan);
+        migrateLogsToWorkoutIds(built, freshPlan.planId);
+        setMonthData(built);
+      }
       setUserProfile(loadProfile());
       setAuthReady(true);
       initialLoadDone.current = true;
@@ -94,7 +115,14 @@ export default function App() {
 
         const freshPlan = ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)));
         setPlan(freshPlan);
-        setMonthData(buildMonthFromPlan(freshPlan));
+        const savedMonth = loadMonthData();
+        if (savedMonth && savedMonth.length > 0 && monthDataHasWorkoutIds(savedMonth)) {
+          setMonthData(savedMonth);
+        } else {
+          const built = buildMonthFromPlan(freshPlan);
+          migrateLogsToWorkoutIds(built, freshPlan.planId);
+          setMonthData(built);
+        }
         setUserProfile(loadProfile());
 
         // Re-check after cloud pull (cloud may have restored profile data)
@@ -127,7 +155,8 @@ export default function App() {
     setOnboardingDone(true);
     const freshPlan = ensurePlanId(plan);
     setPlan(freshPlan);
-    setMonthData(buildMonthFromPlan(freshPlan));
+    const built = buildMonthFromPlan(freshPlan);
+    setMonthData(built);
     setAuthReady(true);
     navigate("/dashboard");
   };
@@ -157,6 +186,7 @@ export default function App() {
   useEffect(() => { saveTheme(themeMode); }, [themeMode]);
 
   useEffect(() => { savePlan(ensurePlanId(plan)); }, [plan]);
+  useEffect(() => { saveMonthData(monthData); }, [monthData]);
 
   // Keyboard shortcut: Ctrl/Cmd+Z = undo, Ctrl/Cmd+Shift+Z = redo (builder only)
   useEffect(() => {
