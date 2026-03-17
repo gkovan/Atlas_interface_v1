@@ -172,7 +172,7 @@ function NotificationsButton({ plan, monthData }) {
   );
 }
 
-export default function DashboardLayout({ plan, monthData, themeMode, toggleTheme, onEditPlan, onSignOut, onAIInsights, onProfile, profile }) {
+export default function DashboardLayout({ plan, monthData, themeMode, toggleTheme, onEditPlan, onSignOut, onAIInsights, onProfile, onRestartOnboarding, profile }) {
   const t = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
@@ -332,7 +332,7 @@ export default function DashboardLayout({ plan, monthData, themeMode, toggleThem
 
             <ThemeToggle mode={themeMode} onToggle={toggleTheme} />
             {!isHistory && <NotificationsButton plan={plan} monthData={monthData} />}
-            <SettingsMenu onEditPlan={onEditPlan} onSignOut={onSignOut} onAIInsights={onAIInsights} onProfile={onProfile} />
+            <SettingsMenu onEditPlan={onEditPlan} onSignOut={onSignOut} onAIInsights={onAIInsights} onProfile={onProfile} onRestartOnboarding={onRestartOnboarding} />
           </div>
         </header>
 

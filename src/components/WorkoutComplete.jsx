@@ -70,6 +70,8 @@ export default function WorkoutComplete({ completedSets, totalSets, duration, on
   }, []);
 
   const mins = duration ? Math.floor(duration / 60) : 0;
+  const secs = duration ? duration % 60 : 0;
+  const durationLabel = mins > 0 ? `${mins}m` : `${secs}s`;
 
   return (
     <div
@@ -141,10 +143,10 @@ export default function WorkoutComplete({ completedSets, totalSets, duration, on
               Sets Logged
             </div>
           </div>
-          {mins > 0 && (
+          {duration > 0 && (
             <div>
               <div style={{ fontSize: 24, fontWeight: 700, color: "#3B82F6" }}>
-                {mins}m
+                {durationLabel}
               </div>
               <div style={{ fontSize: 11, color: t.textDim, marginTop: 2, fontWeight: 500 }}>
                 Duration

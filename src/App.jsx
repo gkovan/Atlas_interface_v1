@@ -36,6 +36,7 @@ export default function App() {
   const [showAI, setShowAI] = useState(false);
 
   // Listen for auth state changes
+  const initialLoadDone = useRef(false);
   useEffect(() => {
     if (isDemoMode()) {
       setAuthUser({ id: "demo", email: "demo@atlas.app" });
@@ -44,6 +45,7 @@ export default function App() {
       setMonthData(buildMonthFromPlan(freshPlan));
       setUserProfile(loadProfile());
       setAuthReady(true);
+      initialLoadDone.current = true;
     }
 
     const { data: { subscription } } = onAuthStateChange(async (event, session) => {
@@ -52,8 +54,12 @@ export default function App() {
       setAuthUser(user);
 
       if (user && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) {
-        // Show loading spinner while cloud data syncs (prevents flash of onboarding)
-        setAuthReady(false);
+        // Only block on loading spinner for the very first load
+        // Subsequent auth events (tab switch, token refresh) should NOT re-show the spinner
+        const isFirstLoad = !initialLoadDone.current;
+        if (isFirstLoad) {
+          setAuthReady(false);
+        }
 
         // Check onboarding flag from Supabase user metadata (survives across devices/browsers)
         const metaDone = user.user_metadata?.onboarding_completed === true;
@@ -65,14 +71,27 @@ export default function App() {
           updateUserMetadata({ onboarding_completed: true });
         }
 
-        // Pull cloud data on sign-in AND on session restore (e.g. page refresh)
-        try {
-          const cloudTheme = await pullFromCloud(user.id);
-          if (cloudTheme) setThemeMode(cloudTheme);
-          if (hasSavedPlan()) await pushToCloud(user.id);
-        } catch (err) {
-          console.warn("[atlas] cloud sync failed, continuing with local data:", err);
-        }
+        // Pull cloud data with a timeout so the app never gets stuck loading
+        const syncWithTimeout = async () => {
+          const timeout = new Promise((_, reject) =>
+            setTimeout(() => reject(new Error("Cloud sync timeout")), 8000)
+          );
+          try {
+            await Promise.race([
+              (async () => {
+                const cloudTheme = await pullFromCloud(user.id);
+                if (cloudTheme) setThemeMode(cloudTheme);
+                if (hasSavedPlan()) await pushToCloud(user.id);
+              })(),
+              timeout,
+            ]);
+          } catch (err) {
+            console.warn("[atlas] cloud sync failed or timed out, continuing with local data:", err);
+          }
+        };
+
+        await syncWithTimeout();
+
         const freshPlan = ensurePlanId(loadPlan(clonePlan(DEFAULT_PLAN)));
         setPlan(freshPlan);
         setMonthData(buildMonthFromPlan(freshPlan));
@@ -80,6 +99,7 @@ export default function App() {
 
         // Re-check after cloud pull (cloud may have restored profile data)
         setOnboardingDone(metaDone || isOnboardingComplete());
+        initialLoadDone.current = true;
       }
 
       setAuthReady(true);
@@ -214,12 +234,22 @@ export default function App() {
     }
   };
 
+  const handleRestartOnboarding = () => {
+    setOnboardingDone(false);
+    updateUserMetadata({ onboarding_completed: false });
+    const resetProfile = { ...loadProfile(), onboardingCompleted: false };
+    saveProfile(resetProfile);
+    setUserProfile(resetProfile);
+    navigate("/onboarding");
+  };
+
   // Shared dashboard layout props
   const dashLayoutProps = {
     plan, monthData, themeMode, toggleTheme,
     onEditPlan: editPlan, onSignOut: handleSignOut,
     onAIInsights: () => setShowAI(true),
     onProfile: () => navigate("/profile"),
+    onRestartOnboarding: handleRestartOnboarding,
     profile: userProfile,
   };
 
