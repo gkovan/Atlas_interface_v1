@@ -126,7 +126,21 @@ export function migrateLegacyWorkoutLog(dayNum, planId, logs) {
 export function loadMonthData() {
   try {
     const raw = localStorage.getItem(KEYS.monthData);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Rehydrate date strings back into Date objects
+    if (parsed && Array.isArray(parsed)) {
+      parsed.forEach(week => {
+        if (week.days) {
+          week.days.forEach(day => {
+            if (day.date && !(day.date instanceof Date)) {
+              day.date = new Date(day.date);
+            }
+          });
+        }
+      });
+    }
+    return parsed;
   } catch {
     return null;
   }
