@@ -1,6 +1,6 @@
 {
   "title": "Atlas Roadmap",
-  "lastUpdated": "2026-03-17",
+  "lastUpdated": "2026-03-19",
   "phases": [
     {
       "id": "phase-1",
@@ -114,6 +114,9 @@
     { "id": "f57", "phase": "phase-7", "name": "Coach marketplace v1", "description": "Coaches publish plans, revenue share", "status": "not_started", "priority": "high", "notes": "" },
     { "id": "f58", "phase": "phase-7", "name": "Marketplace ?", "description": "Feature an in-app shop - include sponsors?", "status": "not_started", "priority": "medium", "notes": "" },
     { "id": "f59", "phase": "phase-7", "name": "Nutrition tracking", "description": "Basic logging or MyFitnessPal integration", "status": "not_started", "priority": "low", "notes": "" },
-    { "id": "f60", "phase": "phase-7", "name": "Wearable recovery scoring", "description": "HRV/sleep data informs recovery", "status": "not_started", "priority": "low", "notes": "" }
+    { "id": "f60", "phase": "phase-7", "name": "Wearable recovery scoring", "description": "HRV/sleep data informs recovery", "status": "not_started", "priority": "low", "notes": "" },
+    { "id": "f61", "phase": "phase-2", "name": "Review all plan names/templates", "description": "Audit all existing plan presets and templates — some have confusing or non-standard names. Ensure naming is clear and consistent.", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f62", "phase": "phase-3", "name": "Power/hypertrophy index", "description": "Research or create a power-to-hypertrophy index. Explore incorporating power training concepts and a measurable power metric into the training engine.", "status": "not_started", "priority": "medium", "notes": "" },
+    { "id": "f63", "phase": "phase-2", "name": "Multi-week plan scheduling", "description": "Expand plan builder beyond single repeating week. Support 2-week rotations, full month views, and more intricate scheduling patterns.", "status": "not_started", "priority": "high", "notes": "" }
   ]
 }

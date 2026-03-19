@@ -1,12 +1,6 @@
 import { EXPERIENCE_OPTIONS, EQUIPMENT_OPTIONS, INJURY_OPTIONS } from "./constants.js";
 import { cardStyle } from "./styles.js";
 
-const EXP_NOTES = {
-  beginner: "Your volume targets will start conservative to maximize early gains",
-  intermediate: "Standard volume ranges apply. You've built a solid base",
-  advanced: "Higher volume ranges unlocked to match your recovery capacity",
-};
-
 export default function StepFitnessBackground({ profile, onChange, t }) {
   const toggleEquipment = (id) => {
     const eq = profile.equipment.includes(id)
@@ -34,11 +28,6 @@ export default function StepFitnessBackground({ profile, onChange, t }) {
             </button>
           ))}
         </div>
-        {profile.experienceLevel && (
-          <div style={{ fontSize: 11, color: t.textDim, fontStyle: "italic", marginTop: 8, padding: "0 4px" }}>
-            {EXP_NOTES[profile.experienceLevel]}
-          </div>
-        )}
       </div>
 
       <div>
@@ -56,7 +45,7 @@ export default function StepFitnessBackground({ profile, onChange, t }) {
       <div>
         <label style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 6, display: "block" }}>Injuries / Limitations (optional)</label>
         <div style={{ fontSize: 11, color: t.textDim, marginBottom: 12, lineHeight: 1.4 }}>
-          Injured areas will be protected. Atlas will adjust your training goals so you're not penalized for avoiding these movements.
+          Injured areas will be protected. We'll adjust your training goals so you're not penalized for avoiding these movements.
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
           {INJURY_OPTIONS.map(opt => (

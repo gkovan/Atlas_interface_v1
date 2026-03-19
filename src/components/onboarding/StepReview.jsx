@@ -54,7 +54,7 @@ export default function StepReview({ profile, t }) {
           </div>
         )}
         <div style={{ fontSize: 10, color: t.textFaint, marginTop: 8, fontStyle: "italic" }}>
-          Atlas uses your profile to personalize volume targets and plan scoring.
+          We use your profile to personalize volume targets and plan scoring.
         </div>
       </div>
 

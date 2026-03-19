@@ -35,7 +35,14 @@ export default function DayAvailability({ value, onChange, t }) {
 
   return (
     <div>
-      <div style={{ display: "flex", gap: 8, justifyContent: "center", marginBottom: 16 }}>
+      {/* Week calendar strip */}
+      <div style={{
+        display: "flex",
+        border: `1px solid ${t.border}`,
+        borderRadius: 12,
+        overflow: "hidden",
+        marginBottom: 16,
+      }}>
         {WEEKDAY_KEYS.map((key, i) => {
           const state = availability[key] || "unavailable";
           const stateInfo = AVAILABILITY_STATES[state];
@@ -45,28 +52,33 @@ export default function DayAvailability({ value, onChange, t }) {
               key={key}
               onClick={() => toggleDay(key)}
               style={{
-                width: 52, height: 52,
-                borderRadius: "50%",
-                border: `2px solid ${isActive ? (stateInfo.color || t.border) : t.border}`,
-                background: isActive ? `${stateInfo.color}15` : t.surface,
+                flex: 1,
+                padding: "10px 0 8px",
+                border: "none",
+                borderRight: i < WEEKDAY_KEYS.length - 1 ? `1px solid ${t.border}` : "none",
+                borderBottom: isActive ? `3px solid ${stateInfo.color}` : "3px solid transparent",
+                background: isActive ? `${stateInfo.color}10` : t.surface,
                 color: isActive ? stateInfo.color : t.textDim,
-                fontSize: 13, fontWeight: isActive ? 700 : 500,
                 cursor: "pointer",
-                display: "flex", alignItems: "center", justifyContent: "center",
+                display: "flex", flexDirection: "column", alignItems: "center", gap: 2,
                 transition: "all 0.15s ease",
               }}
             >
-              {WEEKDAY_LABELS[i]}
+              <span style={{ fontSize: 12, fontWeight: isActive ? 700 : 500 }}>{WEEKDAY_LABELS[i]}</span>
+              {isActive && (
+                <span style={{ fontSize: 10, lineHeight: 1 }}>
+                  {state === "maybe" ? "?" : "\u2713"}
+                </span>
+              )}
             </button>
           );
         })}
       </div>
 
       {/* Summary */}
-      <div style={{ fontSize: 12, color: t.textMuted, textAlign: "center", marginBottom: 12 }}>
+      <div style={{ fontSize: 12, color: t.textMuted, textAlign: "center", marginBottom: 12, minHeight: 18 }}>
         {selectedCount > 0 && <span style={{ color: "#22C55E", fontWeight: 600 }}>{selectedCount} day{selectedCount !== 1 ? "s" : ""} selected</span>}
         {maybeCount > 0 && <span style={{ color: "#F59E0B", fontWeight: 600, marginLeft: selectedCount > 0 ? 8 : 0 }}>{maybeCount} maybe</span>}
-        {selectedCount === 0 && maybeCount === 0 && <span>Tap days you can train</span>}
       </div>
 
       {/* Advanced toggle */}
@@ -80,7 +92,7 @@ export default function DayAvailability({ value, onChange, t }) {
             paddingBottom: 1,
           }}
         >
-          {advancedMode ? "Simple mode" : "Rate your availability"}
+          {advancedMode ? "Simple mode" : "Advanced: set maybe days"}
         </button>
       </div>
 

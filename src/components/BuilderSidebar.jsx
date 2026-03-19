@@ -78,6 +78,19 @@ export default function BuilderSidebar({ plan }) {
         </div>
       </div>
 
+      {/* Weekly Volume (vs Target) — personalized */}
+      <div style={{ background: t.surface, borderRadius: 12, padding: 16, marginBottom: 16, boxShadow: t.shadow }}>
+        <div style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 12 }}>Weekly Volume (vs Target)</div>
+        {sorted.slice(0, 14).map(([m, data]) => (
+          <MuscleGoalBar key={m} name={m} eff={data.eff} target={data.target} tier={data.tier} compact />
+        ))}
+        {excludedCount > 0 && (
+          <div style={{ fontSize: 10, color: t.textFaint, marginTop: 8, textAlign: "center" }}>
+            {excludedCount} excluded (injury)
+          </div>
+        )}
+      </div>
+
       {/* Volume Balance: Upper / Lower / Core */}
       <div style={{ background: t.surface, borderRadius: 12, padding: 16, marginBottom: 16, boxShadow: t.shadow }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 10 }}>Volume Balance</div>
@@ -97,19 +110,6 @@ export default function BuilderSidebar({ plan }) {
             );
           })}
         </div>
-      </div>
-
-      {/* Weekly Volume (vs Target) — personalized */}
-      <div style={{ background: t.surface, borderRadius: 12, padding: 16, marginBottom: 16, boxShadow: t.shadow }}>
-        <div style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 12 }}>Weekly Volume (vs Target)</div>
-        {sorted.slice(0, 14).map(([m, data]) => (
-          <MuscleGoalBar key={m} name={m} eff={data.eff} target={data.target} tier={data.tier} compact />
-        ))}
-        {excludedCount > 0 && (
-          <div style={{ fontSize: 10, color: t.textFaint, marginTop: 8, textAlign: "center" }}>
-            {excludedCount} excluded (injury)
-          </div>
-        )}
       </div>
 
       {/* Plan Alerts — personalized severity */}
