@@ -59,6 +59,6 @@ export const STEPS = [
   { title: "What brings you to Atlas?", subtitle: "We'll tailor the next steps to fit your needs" },
   // Path B only:
   { title: "Your Goals", subtitle: "What are you working toward?" },
-  { title: "Your Schedule", subtitle: "When and how often do you want to train?" },
-  { title: "Your Plan", subtitle: "Here's what Atlas recommends based on your profile" },
+  { title: "Your Schedule", subtitle: "" },
+  { title: "Your Plan", subtitle: "Here's what we recommend based on your profile" },
 ];

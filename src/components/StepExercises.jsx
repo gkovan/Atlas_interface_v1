@@ -56,6 +56,11 @@ export default function StepExercises({ plan, onChange }) {
   const [editingSupersetGroup, setEditingSupersetGroup] = useState(null);
   const [editingSetKey, setEditingSetKey] = useState(null); // "exIdx_setIdx" for inline pill editing
 
+  // Collapsible filter/suggestion sections
+  const [showMuscleFilter, setShowMuscleFilter] = useState(false);
+  const [showEquipmentFilter, setShowEquipmentFilter] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+
   // Resolve current selection
   const wtIdx = seqIdxToWtIdx(wt, selectedSeqIdx);
   const currentDay = wtIdx >= 0 ? wt[wtIdx] : null;
@@ -493,11 +498,23 @@ export default function StepExercises({ plan, onChange }) {
               </button>
             )}
 
-            {/* Gap suggestions inside the exercise list */}
+            {/* Gap suggestions — collapsible */}
             {suggestions.length > 0 && (
               <div style={{ marginTop: 16, paddingTop: 16, borderTop: `1px solid ${t.border}` }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: t.textMuted, marginBottom: 8 }}><span style={{ color: "#F59E0B" }}>{"\u26A1"}</span> Suggested to fill gaps</div>
-                {suggestions.map(s => (
+                <button
+                  onClick={() => setShowSuggestions(!showSuggestions)}
+                  style={{
+                    display: "flex", alignItems: "center", justifyContent: "space-between",
+                    width: "100%", background: "none", border: "none", cursor: "pointer",
+                    padding: 0, marginBottom: showSuggestions ? 8 : 0,
+                  }}
+                >
+                  <div style={{ fontSize: 12, fontWeight: 600, color: t.textMuted }}>
+                    <span style={{ color: "#F59E0B" }}>{"\u26A1"}</span> Suggested to fill gaps ({suggestions.length})
+                  </div>
+                  <span style={{ fontSize: 10, color: t.textDim }}>{showSuggestions ? "\u25B2" : "\u25BC"}</span>
+                </button>
+                {showSuggestions && suggestions.map(s => (
                   <button key={s.id} onClick={() => addExercise(s.id)} style={{ display: "flex", alignItems: "center", gap: 10, width: "100%", background: "rgba(245,158,11,0.04)", border: "1px dashed rgba(245,158,11,0.25)", borderRadius: 10, padding: 10, marginBottom: 4, cursor: "pointer", textAlign: "left" }}>
                     <span style={{ fontSize: 14, color: "#22C55E" }}>+</span>
                     <div style={{ flex: 1 }}>
@@ -515,34 +532,70 @@ export default function StepExercises({ plan, onChange }) {
           <div>
             <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search exercises..." style={{ width: "100%", padding: "10px 14px", borderRadius: 10, border: `1px solid ${t.borderLight}`, background: t.surface, color: t.text, fontSize: 13, outline: "none", marginBottom: 10 }} />
 
-            {/* Muscle group filter */}
-            <div style={{ display: "flex", gap: 4, marginBottom: 12, flexWrap: "wrap" }}>
-              <button onClick={() => setFilterMuscle("all")} style={{ padding: "5px 10px", borderRadius: 8, fontSize: 10, fontWeight: 600, cursor: "pointer", border: `1px solid ${filterMuscle === "all" ? "#3B82F640" : t.borderLight}`, background: filterMuscle === "all" ? "rgba(59,130,246,0.08)" : "transparent", color: filterMuscle === "all" ? "#3B82F6" : t.textDim }}>All Muscles</button>
-              {allMuscles.map(m => (
-                <button key={m} onClick={() => setFilterMuscle(filterMuscle === m ? "all" : m)} style={{ padding: "5px 10px", borderRadius: 8, fontSize: 10, fontWeight: 600, cursor: "pointer", border: `1px solid ${filterMuscle === m ? (MUSCLE_COLORS[m] || "#3B82F6") + "40" : t.borderLight}`, background: filterMuscle === m ? `${MUSCLE_COLORS[m] || "#3B82F6"}10` : "transparent", color: filterMuscle === m ? (MUSCLE_COLORS[m] || "#3B82F6") : t.textDim }}>
-                  {m}
-                </button>
-              ))}
+            {/* Muscle group filter — collapsible */}
+            <div style={{ marginBottom: 10 }}>
+              <button
+                onClick={() => setShowMuscleFilter(!showMuscleFilter)}
+                style={{
+                  display: "flex", alignItems: "center", justifyContent: "space-between",
+                  width: "100%", padding: "8px 12px", borderRadius: 10,
+                  border: `1px solid ${filterMuscle !== "all" ? (MUSCLE_COLORS[filterMuscle] || "#3B82F6") + "40" : t.borderLight}`,
+                  background: filterMuscle !== "all" ? `${MUSCLE_COLORS[filterMuscle] || "#3B82F6"}08` : "transparent",
+                  cursor: "pointer", fontSize: 11, fontWeight: 600,
+                  color: filterMuscle !== "all" ? (MUSCLE_COLORS[filterMuscle] || "#3B82F6") : t.textDim,
+                }}
+              >
+                <span>{filterMuscle !== "all" ? `Muscle: ${filterMuscle}` : "Filter by muscle"}</span>
+                <span style={{ fontSize: 10 }}>{showMuscleFilter ? "\u25B2" : "\u25BC"}</span>
+              </button>
+              {showMuscleFilter && (
+                <div style={{ display: "flex", gap: 4, marginTop: 8, flexWrap: "wrap" }}>
+                  <button onClick={() => setFilterMuscle("all")} style={{ padding: "5px 10px", borderRadius: 8, fontSize: 10, fontWeight: 600, cursor: "pointer", border: `1px solid ${filterMuscle === "all" ? "#3B82F640" : t.borderLight}`, background: filterMuscle === "all" ? "rgba(59,130,246,0.08)" : "transparent", color: filterMuscle === "all" ? "#3B82F6" : t.textDim }}>All Muscles</button>
+                  {allMuscles.map(m => (
+                    <button key={m} onClick={() => setFilterMuscle(filterMuscle === m ? "all" : m)} style={{ padding: "5px 10px", borderRadius: 8, fontSize: 10, fontWeight: 600, cursor: "pointer", border: `1px solid ${filterMuscle === m ? (MUSCLE_COLORS[m] || "#3B82F6") + "40" : t.borderLight}`, background: filterMuscle === m ? `${MUSCLE_COLORS[m] || "#3B82F6"}10` : "transparent", color: filterMuscle === m ? (MUSCLE_COLORS[m] || "#3B82F6") : t.textDim }}>
+                      {m}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
-            {/* Equipment filter toggle */}
+            {/* Equipment filter — collapsible */}
             {availableEquipment.size > 0 && (
-              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+              <div style={{ marginBottom: 10 }}>
                 <button
-                  onClick={() => setEquipmentOnly(!equipmentOnly)}
+                  onClick={() => setShowEquipmentFilter(!showEquipmentFilter)}
                   style={{
-                    padding: "5px 12px", borderRadius: 8, fontSize: 10, fontWeight: 600,
-                    cursor: "pointer",
+                    display: "flex", alignItems: "center", justifyContent: "space-between",
+                    width: "100%", padding: "8px 12px", borderRadius: 10,
                     border: `1px solid ${equipmentOnly ? "#22C55E40" : t.borderLight}`,
-                    background: equipmentOnly ? "rgba(34,197,94,0.08)" : "transparent",
+                    background: equipmentOnly ? "rgba(34,197,94,0.04)" : "transparent",
+                    cursor: "pointer", fontSize: 11, fontWeight: 600,
                     color: equipmentOnly ? "#22C55E" : t.textDim,
                   }}
                 >
-                  {equipmentOnly ? "\u2713 My Equipment" : "All Equipment"}
+                  <span>{equipmentOnly ? "\u2713 My Equipment Only" : "Equipment filter"}</span>
+                  <span style={{ fontSize: 10 }}>{showEquipmentFilter ? "\u25B2" : "\u25BC"}</span>
                 </button>
-                <span style={{ fontSize: 10, color: t.textFaint }}>
-                  {filtered.length} exercise{filtered.length !== 1 ? "s" : ""}
-                </span>
+                {showEquipmentFilter && (
+                  <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+                    <button
+                      onClick={() => setEquipmentOnly(!equipmentOnly)}
+                      style={{
+                        padding: "5px 12px", borderRadius: 8, fontSize: 10, fontWeight: 600,
+                        cursor: "pointer",
+                        border: `1px solid ${equipmentOnly ? "#22C55E40" : t.borderLight}`,
+                        background: equipmentOnly ? "rgba(34,197,94,0.08)" : "transparent",
+                        color: equipmentOnly ? "#22C55E" : t.textDim,
+                      }}
+                    >
+                      {equipmentOnly ? "\u2713 My Equipment" : "All Equipment"}
+                    </button>
+                    <span style={{ fontSize: 10, color: t.textFaint }}>
+                      {filtered.length} exercise{filtered.length !== 1 ? "s" : ""}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 

@@ -10,7 +10,7 @@ const INTENT_OPTIONS = [
   {
     id: "explore",
     label: "Explore",
-    subtitle: "Browse templates or let Atlas recommend a plan based on your goals",
+    subtitle: "Browse templates or let us recommend a plan based on your goals",
     icon: "\u2728",
   },
 ];
@@ -87,15 +87,6 @@ export default function StepIntentFork({ profile, onChange, t }) {
         </span>
       </button>
 
-      {/* Contextual info based on profile data */}
-      {profile.equipment.length > 0 && (
-        <div style={{
-          fontSize: 12, color: t.textDim, textAlign: "center",
-          marginTop: 8, lineHeight: 1.5,
-        }}>
-          Based on your equipment, Atlas has exercises ready for you
-        </div>
-      )}
     </div>
   );
 }
