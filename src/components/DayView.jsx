@@ -107,6 +107,7 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
   const [sessionActive, setSessionActive] = useState(false);
   const [showCelebration, setShowCelebration] = useState(false);
   const [sessionMeta, setSessionMeta] = useState(() => loadSessionMeta(dayKey));
+  const [staleSession, setStaleSession] = useState(null);
   // Keep a ref so endSession always reads the latest startTime (avoids stale closures)
   const sessionMetaRef = useRef(sessionMeta);
   const [logged, setLogged] = useState(() => {
@@ -129,6 +130,19 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
       setSessionMeta(newMeta);
       sessionMetaRef.current = newMeta;
       setSessionActive(false);
+      setStaleSession(null);
+    }
+  }, [dayKey]);
+
+  // Detect zombie sessions (started 4+ hours ago, never ended)
+  const STALE_THRESHOLD_MS = 4 * 60 * 60 * 1000;
+  useEffect(() => {
+    const meta = loadSessionMeta(dayKey);
+    if (meta?.startTime) {
+      const age = Date.now() - new Date(meta.startTime).getTime();
+      setStaleSession(age > STALE_THRESHOLD_MS ? meta : null);
+    } else {
+      setStaleSession(null);
     }
   }, [dayKey]);
 
@@ -146,6 +160,34 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
     }
     saveWorkoutLogs(all);
   }, [logged, dayKey]);
+
+  // Warn user before closing tab during active session
+  useEffect(() => {
+    if (!sessionActive) return;
+    const handler = (e) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [sessionActive]);
+
+  // Safety-net: flush session data when tab goes hidden
+  useEffect(() => {
+    if (!sessionActive) return;
+    const handler = () => {
+      if (document.visibilityState === "hidden") {
+        saveSessionMeta(dayKey, sessionMetaRef.current);
+        const all = loadWorkoutLogs();
+        if (Object.keys(logged).length > 0) {
+          all[dayKey] = logged;
+        }
+        saveWorkoutLogs(all);
+      }
+    };
+    document.addEventListener("visibilitychange", handler);
+    return () => document.removeEventListener("visibilitychange", handler);
+  }, [sessionActive, dayKey, logged]);
 
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);
@@ -331,60 +373,90 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
         <div style={{ display: "flex", gap: 10, alignItems: "center", flexShrink: 0 }}>
           {isToday ? (
             <>
-              {hasLogs && !isMobile && (
-                <button
-                  onClick={clearLogs}
-                  style={{
-                    padding: "10px 16px",
-                    borderRadius: 8,
-                    border: `1px solid ${t.border}`,
-                    background: "transparent",
-                    color: t.textMuted,
-                    fontSize: 13,
-                    fontWeight: 500,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                  }}
-                >
-                  Clear Logs
-                </button>
-              )}
-              {sessionEnded && hasLogs ? (
-                <button
-                  onClick={() => { setSessionActive(true); }}
-                  style={{
-                    padding: "12px 24px",
-                    borderRadius: 8,
-                    border: `1px solid ${t.border}`,
-                    background: t.surface2,
-                    color: t.text,
-                    fontSize: 14,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                    flex: isMobile ? 1 : "none",
-                  }}
-                >
-                  Edit Log
-                </button>
+              {staleSession ? (
+                <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ fontSize: 12, color: t.textDim }}>
+                    Unfinished workout from {new Date(staleSession.startTime).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
+                  </span>
+                  <button
+                    onClick={() => { saveSessionMeta(dayKey, null); setSessionMeta(null); sessionMetaRef.current = null; setStaleSession(null); }}
+                    style={{
+                      padding: "8px 14px", borderRadius: 8,
+                      border: `1px solid ${t.border}`, background: "transparent",
+                      color: t.textMuted, fontSize: 12, fontWeight: 500, cursor: "pointer",
+                    }}
+                  >
+                    Discard
+                  </button>
+                  <button
+                    onClick={() => { setStaleSession(null); startSession(); }}
+                    style={{
+                      padding: "8px 14px", borderRadius: 8,
+                      border: "none", background: t.ctaBg, color: t.ctaText,
+                      fontSize: 12, fontWeight: 600, cursor: "pointer",
+                    }}
+                  >
+                    Resume
+                  </button>
+                </div>
               ) : (
-                <button
-                  onClick={startSession}
-                  style={{
-                    padding: "12px 24px",
-                    borderRadius: 8,
-                    border: "none",
-                    background: t.ctaBg,
-                    color: t.ctaText,
-                    fontSize: 14,
-                    fontWeight: 600,
-                    cursor: "pointer",
-                    transition: "all 0.15s ease",
-                    flex: isMobile ? 1 : "none",
-                  }}
-                >
-                  {hasLogs ? "Resume Workout" : "Start Workout"}
-                </button>
+                <>
+                  {hasLogs && !isMobile && (
+                    <button
+                      onClick={clearLogs}
+                      style={{
+                        padding: "10px 16px",
+                        borderRadius: 8,
+                        border: `1px solid ${t.border}`,
+                        background: "transparent",
+                        color: t.textMuted,
+                        fontSize: 13,
+                        fontWeight: 500,
+                        cursor: "pointer",
+                        transition: "all 0.15s ease",
+                      }}
+                    >
+                      Clear Logs
+                    </button>
+                  )}
+                  {sessionEnded && hasLogs ? (
+                    <button
+                      onClick={() => { setSessionActive(true); }}
+                      style={{
+                        padding: "12px 24px",
+                        borderRadius: 8,
+                        border: `1px solid ${t.border}`,
+                        background: t.surface2,
+                        color: t.text,
+                        fontSize: 14,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        transition: "all 0.15s ease",
+                        flex: isMobile ? 1 : "none",
+                      }}
+                    >
+                      Edit Log
+                    </button>
+                  ) : (
+                    <button
+                      onClick={startSession}
+                      style={{
+                        padding: "12px 24px",
+                        borderRadius: 8,
+                        border: "none",
+                        background: t.ctaBg,
+                        color: t.ctaText,
+                        fontSize: 14,
+                        fontWeight: 600,
+                        cursor: "pointer",
+                        transition: "all 0.15s ease",
+                        flex: isMobile ? 1 : "none",
+                      }}
+                    >
+                      {hasLogs ? "Resume Workout" : "Start Workout"}
+                    </button>
+                  )}
+                </>
               )}
             </>
           ) : (
