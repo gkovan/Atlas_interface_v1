@@ -1,4 +1,4 @@
-import { Suspense, lazy, useMemo, useState, useEffect } from "react";
+import { Suspense, lazy, useMemo, useState, useEffect, useRef } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { themes, ThemeContext, resolveThemeKey } from "./context/theme.js";
 import { PlanDataContext } from "./context/plan-data.js";
@@ -95,6 +95,17 @@ export default function App() {
     resetBuilder,
   } = useBuilderState();
 
+  // Suppress the /onboarding route guard during the transition render.
+  // When navigate() and setOnboardingDone(true) are batched together,
+  // React may still evaluate routes at /onboarding, causing the guard
+  // (<Navigate to="/dashboard" replace />) to override the intended navigation.
+  const isLeavingOnboardingRef = useRef(false);
+  useEffect(() => {
+    if (isLeavingOnboardingRef.current) {
+      isLeavingOnboardingRef.current = false;
+    }
+  });
+
   useEffect(() => {
     if (!isBuilder) return;
     const handler = (e) => {
@@ -137,7 +148,9 @@ export default function App() {
   const handleOnboardingComplete = (profile, options = {}) => {
     const { intent, selectedPlan, importedPlan } = options;
 
-    // Determine destination before setting onboardingDone (which triggers re-render)
+    // Suppress the /onboarding route guard for this render batch
+    isLeavingOnboardingRef.current = true;
+
     if (intent === "skip") {
       navigate("/dashboard");
     } else if (intent === "has_plan") {
@@ -284,7 +297,7 @@ export default function App() {
             } />
 
             <Route path="/onboarding" element={
-              onboardingDone
+              onboardingDone && !isLeavingOnboardingRef.current
                 ? <Navigate to="/dashboard" replace />
                 : (
                   <LazyRoute fallback={<FullScreenFallback theme={t} label="Loading onboarding..." />}>
