@@ -2,11 +2,12 @@ import { Suspense, lazy, useMemo, useState, useEffect } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { themes, ThemeContext, resolveThemeKey } from "./context/theme.js";
 import { PlanDataContext } from "./context/plan-data.js";
-import { applyAllTimeOff, clonePlan, DEFAULT_PLAN } from "./utils/plan-engine.js";
+import { applyAllTimeOff, clonePlan, EMPTY_PLAN, buildPlanFromPreset, buildPlanFromTemplate } from "./utils/plan-engine.js";
 import { hasSavedPlan } from "./utils/storage.js";
+import { SPLIT_PRESETS } from "./data/split-presets.js";
+import { PLAN_TEMPLATES } from "./data/plan-templates.js";
 
 import { MonthRoute, WeekRoute, DayRoute } from "./routes/DashboardRoutes.jsx";
-import IntroScreen from "./components/IntroScreen.jsx";
 import AuthScreen from "./components/AuthScreen.jsx";
 import { useBuilderState } from "./hooks/useBuilderState.js";
 import { useAtlasSession } from "./hooks/useAtlasSession.js";
@@ -76,7 +77,7 @@ export default function App() {
     handleSignOut,
     handleTestLogin,
     handleDemoMode,
-    handleOnboardingComplete,
+    handleOnboardingComplete: baseHandleOnboardingComplete,
     handleRestartOnboarding,
     activateBuilderPlan,
   } = useAtlasSession({ navigate });
@@ -108,8 +109,8 @@ export default function App() {
 
   const t = themes[resolveThemeKey(themeMode)];
 
-  const startBuilder = () => {
-    resetBuilder(clonePlan(DEFAULT_PLAN));
+  const startBuilder = (initialPlan, startStep) => {
+    resetBuilder(initialPlan ? clonePlan(initialPlan) : clonePlan(EMPTY_PLAN), startStep || 0);
     navigate("/builder");
   };
 
@@ -123,10 +124,92 @@ export default function App() {
       setBuilderStep(builderStep - 1);
       return;
     }
-    navigate(hasSavedPlan() ? "/dashboard" : "/");
+    navigate("/dashboard");
   };
 
   const activatePlan = () => activateBuilderPlan(builderPlan, applyAllTimeOff);
+
+  // Wrap the hook's onboarding handler with intent-based routing
+  const handleOnboardingComplete = (profile, options = {}) => {
+    // Base handler: saves profile, sets flags, persists to Supabase
+    baseHandleOnboardingComplete(profile);
+
+    const { intent, selectedPlan, importedPlan } = options;
+
+    if (intent === "skip") {
+      // Path C: go to dashboard with no plan
+      navigate("/dashboard");
+      return;
+    }
+
+    if (intent === "has_plan") {
+      if (importedPlan) {
+        startBuilder(importedPlan, 1);
+      } else {
+        startBuilder(null, 0);
+      }
+      return;
+    }
+
+    if (intent === "explore" && selectedPlan) {
+      if (selectedPlan.type === "browse") {
+        startBuilder(null, 0);
+        return;
+      }
+      // Build the plan from the selected recommendation
+      let builtPlan;
+      if (selectedPlan.type === "template") {
+        const tmpl = PLAN_TEMPLATES.find(t => t.key === selectedPlan.key);
+        builtPlan = tmpl ? buildPlanFromTemplate(tmpl) : null;
+      } else {
+        builtPlan = buildPlanFromPreset(selectedPlan.key);
+      }
+
+      if (builtPlan) {
+        // Pre-fill schedule from day availability
+        if (profile.dayAvailability) {
+          const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+          const trainDays = builtPlan.weekTemplate.filter(d => !d.isRest);
+          const availableDays = WEEKDAY_KEYS
+            .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
+            .filter(d => d.avail === "available");
+          if (availableDays.length > 0 && trainDays.length > 0) {
+            const newWt = builtPlan.weekTemplate.map(() => ({ label: "Rest", isRest: true, exercises: [] }));
+            let trainIdx = 0;
+            for (const day of availableDays) {
+              if (trainIdx < trainDays.length) {
+                newWt[day.i] = { ...trainDays[trainIdx] };
+                trainIdx++;
+              }
+            }
+            if (trainIdx < trainDays.length) {
+              const maybeDays = WEEKDAY_KEYS
+                .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
+                .filter(d => d.avail === "maybe" && newWt[d.i].isRest);
+              for (const day of maybeDays) {
+                if (trainIdx < trainDays.length) {
+                  newWt[day.i] = { ...trainDays[trainIdx] };
+                  trainIdx++;
+                }
+              }
+            }
+            builtPlan.weekTemplate = newWt;
+          }
+        }
+        startBuilder(builtPlan, 1);
+      } else {
+        startBuilder(null, 0);
+      }
+      return;
+    }
+
+    // Fallback: dashboard or builder
+    if (hasSavedPlan()) {
+      navigate("/dashboard");
+    } else {
+      startBuilder(null, 0);
+    }
+  };
 
   const dashLayoutProps = useMemo(() => ({
     plan,
@@ -204,17 +287,15 @@ export default function App() {
             <Route path="/" element={
               !onboardingDone
                 ? <Navigate to="/onboarding" replace />
-                : hasSavedPlan()
-                  ? <Navigate to="/dashboard" replace />
-                  : <IntroScreen onStart={startBuilder} themeMode={themeMode} onToggleTheme={toggleTheme} />
+                : <Navigate to="/dashboard" replace />
             } />
 
             <Route path="/onboarding" element={
               onboardingDone
-                ? <Navigate to={hasSavedPlan() ? "/dashboard" : "/"} replace />
+                ? <Navigate to="/dashboard" replace />
                 : (
                   <LazyRoute fallback={<FullScreenFallback theme={t} label="Loading onboarding..." />}>
-                    <Onboarding themeMode={themeMode} onToggleTheme={toggleTheme} onComplete={handleOnboardingComplete} />
+                    <Onboarding themeMode={themeMode} onToggleTheme={toggleTheme} onComplete={handleOnboardingComplete} onStartBuilder={startBuilder} />
                   </LazyRoute>
                 )
             } />
@@ -226,7 +307,7 @@ export default function App() {
             }>
               <Route index element={
                 <LazyRoute fallback={<InlineRouteFallback theme={t} />}>
-                  <DashboardHome plan={plan} monthData={monthData} onMonthDataChange={setMonthData} />
+                  <DashboardHome plan={plan} monthData={monthData} onMonthDataChange={setMonthData} onStartBuilder={() => startBuilder()} />
                 </LazyRoute>
               } />
             </Route>
@@ -277,7 +358,7 @@ export default function App() {
 
             <Route path="/profile" element={
               <LazyRoute fallback={<FullScreenFallback theme={t} label="Loading profile..." />}>
-                <ProfilePage onBack={() => navigate(hasSavedPlan() ? "/dashboard" : "/")} />
+                <ProfilePage onBack={() => navigate("/dashboard")} />
               </LazyRoute>
             } />
 

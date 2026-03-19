@@ -42,10 +42,23 @@ export const EXPERIENCE_OPTIONS = [
 
 export const SESSION_DURATIONS = ["30 min", "45 min", "60 min", "75 min", "90+ min"];
 
+export const DAY_RANGE_OPTIONS = [
+  { id: "2-3", label: "2-3 days", min: 2, max: 3 },
+  { id: "3-4", label: "3-4 days", min: 3, max: 4 },
+  { id: "4-5", label: "4-5 days", min: 4, max: 5 },
+  { id: "5-6", label: "5-6 days", min: 5, max: 6 },
+  { id: "6+", label: "6+ days", min: 6, max: 7 },
+];
+
+export const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
 export const STEPS = [
-  { title: "Let's Get to Know You", subtitle: "This helps us personalize your experience" },
-  { title: "Your Fitness Background", subtitle: "Tell us about your training experience" },
+  { title: "About You", subtitle: "This helps us make better recommendations" },
+  { title: "Fitness Background", subtitle: "Tell us about your training experience" },
+  { title: "What brings you to Atlas?", subtitle: "We'll tailor the next steps to fit your needs" },
+  // Path B only:
   { title: "Your Goals", subtitle: "What are you working toward?" },
-  { title: "Your Schedule", subtitle: "How do you like to train?" },
-  { title: "You're All Set", subtitle: "Here's your profile summary. Head to the Plan Builder to create your first program" },
+  { title: "Your Schedule", subtitle: "When and how often do you want to train?" },
+  { title: "Your Plan", subtitle: "Here's what Atlas recommends based on your profile" },
 ];

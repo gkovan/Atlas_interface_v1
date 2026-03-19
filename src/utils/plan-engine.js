@@ -127,6 +127,87 @@ export function buildPlanFromTemplate(template) {
 
 export const DEFAULT_PLAN = buildPlanFromPreset("ppl");
 
+/* ── Empty plan skeleton (no preset loaded) ─────────────────── */
+
+export const EMPTY_PLAN = {
+  planId: null,
+  splitKey: null,
+  splitName: "",
+  weekTemplate: Array(7).fill(null).map(() => ({ label: "Rest", isRest: true, exercises: [] })),
+  trainingSequence: [],
+  cycleLength: 0,
+  weeks: 4,
+  progressRate: PLAN_THRESHOLDS.progressRate,
+};
+
+/* ── Rank plans for recommendation ──────────────────────────── */
+
+export function rankPlans(profile, presets, templates) {
+  const { dayRange, experienceLevel, primaryGoal, equipment } = profile;
+  const minDays = dayRange?.min || profile.trainingDaysPerWeek || 3;
+  const maxDays = dayRange?.max || profile.trainingDaysPerWeek || 5;
+
+  const candidates = [];
+
+  // Add presets (except custom)
+  Object.entries(presets).forEach(([key, preset]) => {
+    if (key === "custom") return;
+    candidates.push({
+      type: "preset",
+      key,
+      name: preset.name,
+      daysPerWeek: preset.daysPerWeek,
+      tags: preset.tags,
+      description: preset.description,
+      difficulty: preset.tags.find(t => ["beginner", "intermediate", "advanced", "beginner-intermediate", "intermediate-advanced"].includes(t)) || "intermediate",
+    });
+  });
+
+  // Add templates
+  templates.forEach(tmpl => {
+    candidates.push({
+      type: "template",
+      key: tmpl.key,
+      name: tmpl.name,
+      author: tmpl.author,
+      daysPerWeek: tmpl.daysPerWeek,
+      tags: tmpl.tags,
+      description: tmpl.description,
+      difficulty: tmpl.difficulty || "intermediate",
+    });
+  });
+
+  // Score each candidate
+  const scored = candidates.map(c => {
+    let score = 0;
+
+    // Day fit: within range = +40, adjacent = +15, else 0
+    if (c.daysPerWeek >= minDays && c.daysPerWeek <= maxDays) score += 40;
+    else if (c.daysPerWeek === minDays - 1 || c.daysPerWeek === maxDays + 1) score += 15;
+
+    // Experience match
+    const expMap = { beginner: 1, "beginner-intermediate": 1.5, intermediate: 2, "intermediate-advanced": 2.5, advanced: 3 };
+    const userExp = expMap[experienceLevel] || 2;
+    const planExp = expMap[c.difficulty] || 2;
+    const expDiff = Math.abs(userExp - planExp);
+    score += Math.max(0, 25 - expDiff * 12);
+
+    // Goal alignment
+    if (primaryGoal && c.tags.includes(primaryGoal)) score += 20;
+    if (primaryGoal === "hypertrophy" && c.tags.includes("hypertrophy")) score += 5;
+    if (primaryGoal === "strength" && c.tags.includes("strength")) score += 5;
+
+    // Prefer templates with authors (proven programs)
+    if (c.author) score += 5;
+
+    return { ...c, score };
+  });
+
+  // Sort descending, take top 3
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 3);
+}
+
 /* ── Redistribute training sequence across training slots ── */
 
 export function redistributeTrainingDays(plan) {

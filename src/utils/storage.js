@@ -338,6 +338,12 @@ export const DEFAULT_PROFILE = {
   injuries: [],
   focusMuscles: [],
   onboardingCompleted: false,
+  // Intent fork: "has_plan" | "explore" | "skip" | null
+  onboardingIntent: null,
+  // Flexible day range: { min: 3, max: 4 }
+  dayRange: null,
+  // Per-day availability: { mon: "available", tue: "maybe", wed: "unavailable", ... }
+  dayAvailability: null,
 };
 
 export function loadProfile() {
