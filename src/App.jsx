@@ -2,7 +2,9 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Routes, Route, useNavigate, useLocation, Navigate } from "react-router-dom";
 import { themes, ThemeContext, resolveThemeKey } from "./context/theme.js";
 import { PlanDataContext } from "./context/plan-data.js";
-import { buildMonthFromPlan, DEFAULT_PLAN, clonePlan, ensurePlanId, applyAllTimeOff } from "./utils/plan-engine.js";
+import { buildMonthFromPlan, DEFAULT_PLAN, EMPTY_PLAN, clonePlan, ensurePlanId, applyAllTimeOff, buildPlanFromPreset, buildPlanFromTemplate } from "./utils/plan-engine.js";
+import { SPLIT_PRESETS } from "./data/split-presets.js";
+import { PLAN_TEMPLATES } from "./data/plan-templates.js";
 import { loadPlan, savePlan, loadTheme, saveTheme, hasSavedPlan, pullFromCloud, pushToCloud, loadProfile, saveProfile, isOnboardingComplete, seedDemoData, isDemoMode, exitDemoMode, archiveCurrentLogs, loadMonthData, saveMonthData, migrateLogsToWorkoutIds, monthDataHasWorkoutIds } from "./utils/storage.js";
 import { onAuthStateChange, signOut, updateUserMetadata } from "./lib/supabase.js";
 import { isTestMode, getTestProfile, exitTestMode, activateOnboardingProfile, activateHistoryProfile } from "./utils/test-profiles.js";
@@ -10,7 +12,7 @@ import { isTestMode, getTestProfile, exitTestMode, activateOnboardingProfile, ac
 import DashboardLayout from "./layouts/DashboardLayout.jsx";
 import BuilderLayout from "./layouts/BuilderLayout.jsx";
 import { MonthRoute, WeekRoute, DayRoute } from "./routes/DashboardRoutes.jsx";
-import IntroScreen from "./components/IntroScreen.jsx";
+// IntroScreen removed — replaced by intent fork in onboarding + empty dashboard CTA
 import AuthScreen from "./components/AuthScreen.jsx";
 import ProgressView from "./components/ProgressView.jsx";
 import AIInsights from "./components/AIInsights.jsx";
@@ -275,10 +277,10 @@ export default function App() {
   const t = themes[resolveThemeKey(themeMode)];
   const toggleTheme = () => setThemeMode(m => m === "dark" ? "light" : "dark");
 
-  const startBuilder = () => {
+  const startBuilder = (initialPlan, startStep) => {
     historyRef.current = { past: [], future: [] };
-    _setBuilderPlan(clonePlan(DEFAULT_PLAN));
-    setBuilderStep(0);
+    _setBuilderPlan(initialPlan ? clonePlan(initialPlan) : clonePlan(EMPTY_PLAN));
+    setBuilderStep(startStep || 0);
     navigate("/builder");
   };
 
@@ -309,7 +311,7 @@ export default function App() {
     if (builderStep > 0) {
       setBuilderStep(builderStep - 1);
     } else {
-      navigate(hasSavedPlan() ? "/dashboard" : "/");
+      navigate("/dashboard");
     }
   };
 
@@ -321,7 +323,7 @@ export default function App() {
         ? builderPlan.weekTemplate.some(d => !d.isRest && d.exercises && d.exercises.length > 0)
         : true;
 
-  const handleOnboardingComplete = (profile) => {
+  const handleOnboardingComplete = (profile, options = {}) => {
     saveProfile(profile);
     setUserProfile(profile);
     setOnboardingDone(true);
@@ -330,11 +332,88 @@ export default function App() {
     if (!testMode) {
       updateUserMetadata({ onboarding_completed: true });
     }
-    // Send user to dashboard (or builder if no plan exists)
+
+    const { intent, selectedPlan, importedPlan, buildFromScratch } = options;
+
+    if (intent === "skip") {
+      // Path C: go to dashboard with no plan
+      navigate("/dashboard");
+      return;
+    }
+
+    if (intent === "has_plan") {
+      if (importedPlan) {
+        // Import: open builder with imported plan at step 1 (schedule)
+        startBuilder(importedPlan, 1);
+      } else {
+        // Build from scratch: open builder with empty plan at step 0
+        startBuilder(null, 0);
+      }
+      return;
+    }
+
+    if (intent === "explore" && selectedPlan) {
+      if (selectedPlan.type === "browse") {
+        // User chose "browse all" — open builder at step 0 (plan selection)
+        startBuilder(null, 0);
+        return;
+      }
+      // Build the plan from the selected recommendation
+      let builtPlan;
+      if (selectedPlan.type === "template") {
+        const tmpl = PLAN_TEMPLATES.find(t => t.key === selectedPlan.key);
+        builtPlan = tmpl ? buildPlanFromTemplate(tmpl) : null;
+      } else {
+        builtPlan = buildPlanFromPreset(selectedPlan.key);
+      }
+
+      if (builtPlan) {
+        // Pre-fill schedule from day availability
+        if (profile.dayAvailability) {
+          const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+          const trainDays = builtPlan.weekTemplate.filter(d => !d.isRest);
+          const availableDays = WEEKDAY_KEYS
+            .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
+            .filter(d => d.avail === "available");
+          // If user has availability data and a matching or close count, pre-arrange
+          if (availableDays.length > 0 && trainDays.length > 0) {
+            const newWt = builtPlan.weekTemplate.map(() => ({ label: "Rest", isRest: true, exercises: [] }));
+            let trainIdx = 0;
+            // Place training days on available days first
+            for (const day of availableDays) {
+              if (trainIdx < trainDays.length) {
+                newWt[day.i] = { ...trainDays[trainIdx] };
+                trainIdx++;
+              }
+            }
+            // If we haven't placed all training days, fill "maybe" days
+            if (trainIdx < trainDays.length) {
+              const maybeDays = WEEKDAY_KEYS
+                .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
+                .filter(d => d.avail === "maybe" && newWt[d.i].isRest);
+              for (const day of maybeDays) {
+                if (trainIdx < trainDays.length) {
+                  newWt[day.i] = { ...trainDays[trainIdx] };
+                  trainIdx++;
+                }
+              }
+            }
+            builtPlan.weekTemplate = newWt;
+          }
+        }
+        // Open builder at schedule step (step 1), skip plan selection since we have one
+        startBuilder(builtPlan, 1);
+      } else {
+        startBuilder(null, 0);
+      }
+      return;
+    }
+
+    // Fallback: if user has a saved plan go to dashboard, else builder
     if (hasSavedPlan()) {
       navigate("/dashboard");
     } else {
-      navigate("/builder");
+      startBuilder(null, 0);
     }
   };
 
@@ -442,19 +521,17 @@ export default function App() {
         <Route path="/" element={
           !onboardingDone
             ? <Navigate to="/onboarding" replace />
-            : hasSavedPlan()
-              ? <Navigate to="/dashboard" replace />
-              : <IntroScreen onStart={startBuilder} themeMode={themeMode} onToggleTheme={toggleTheme} />
+            : <Navigate to="/dashboard" replace />
         } />
 
         <Route path="/onboarding" element={
           onboardingDone
-            ? <Navigate to={hasSavedPlan() ? "/dashboard" : "/"} replace />
-            : <Onboarding themeMode={themeMode} onToggleTheme={toggleTheme} onComplete={handleOnboardingComplete} />
+            ? <Navigate to="/dashboard" replace />
+            : <Onboarding themeMode={themeMode} onToggleTheme={toggleTheme} onComplete={handleOnboardingComplete} onStartBuilder={startBuilder} />
         } />
 
         <Route path="/dashboard" element={<DashboardLayout {...dashLayoutProps} />}>
-          <Route index element={<DashboardHome plan={plan} monthData={monthData} onMonthDataChange={setMonthData} />} />
+          <Route index element={<DashboardHome plan={plan} monthData={monthData} onMonthDataChange={setMonthData} onStartBuilder={() => startBuilder()} />} />
         </Route>
 
         <Route path="/plan" element={<DashboardLayout {...dashLayoutProps} />}>
@@ -480,7 +557,7 @@ export default function App() {
         } />
 
         <Route path="/profile" element={
-          <ProfilePage onBack={() => navigate(hasSavedPlan() ? "/dashboard" : "/")} />
+          <ProfilePage onBack={() => navigate("/dashboard")} />
         } />
 
         <Route path="/roadmap" element={

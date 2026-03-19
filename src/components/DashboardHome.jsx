@@ -29,9 +29,44 @@ import {
   cardStyle,
 } from "./shared.jsx";
 
-export default function DashboardHome({ plan, monthData, onMonthDataChange }) {
+export default function DashboardHome({ plan, monthData, onMonthDataChange, onStartBuilder }) {
   const t = useTheme();
   const navigate = useNavigate();
+
+  // Show empty state CTA when no plan exists
+  if (!plan?.planId || !plan?.splitKey) {
+    return (
+      <div style={{ maxWidth: 600, margin: "80px auto", textAlign: "center", padding: "0 24px" }}>
+        <div style={{ fontSize: 48, marginBottom: 16 }}>{"\uD83C\uDFCB\uFE0F"}</div>
+        <h2 style={{ fontSize: 24, fontWeight: 800, color: t.text, marginBottom: 8 }}>Ready to start training?</h2>
+        <p style={{ fontSize: 14, color: t.textMuted, lineHeight: 1.6, marginBottom: 32 }}>
+          Create your first plan to start tracking workouts, analyzing volume, and making progress.
+        </p>
+        <div style={{ display: "flex", gap: 12, justifyContent: "center", flexWrap: "wrap" }}>
+          <button
+            onClick={() => onStartBuilder && onStartBuilder()}
+            style={{
+              padding: "14px 32px", borderRadius: 12, fontSize: 14, fontWeight: 700,
+              cursor: "pointer", border: "none",
+              background: t.colors.primary, color: "#FFFFFF",
+            }}
+          >
+            Build Your Plan
+          </button>
+          <button
+            onClick={() => navigate("/profile")}
+            style={{
+              padding: "14px 24px", borderRadius: 12, fontSize: 14, fontWeight: 600,
+              cursor: "pointer",
+              background: "transparent", border: `1px solid ${t.border}`, color: t.textMuted,
+            }}
+          >
+            Edit Profile
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const profile = useMemo(() => loadProfile(), []);
   const config = useMemo(() => getPersonalizedConfig(profile), [profile]);

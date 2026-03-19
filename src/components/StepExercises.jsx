@@ -2,7 +2,29 @@ import { useState, useMemo } from "react";
 import { useTheme } from "../context/theme.js";
 import { EXERCISES, getExDefault } from "../data/exercise-data.js";
 import { MUSCLE_COLORS, summarizeSets } from "../utils/helpers.js";
+import { loadProfile } from "../utils/storage.js";
 import { getGapSuggestions } from "../utils/plan-engine.js";
+
+/* ── Equipment matching: profile equipment IDs → exercise equipment values ── */
+const EQUIPMENT_MAP = {
+  full_gym: ["Barbell", "Dumbbells", "Cable", "Machine", "Bodyweight"],
+  home_barbell: ["Barbell", "Dumbbells", "Bodyweight"],
+  dumbbells_bench: ["Dumbbells", "Bodyweight"],
+  dumbbells_only: ["Dumbbells", "Bodyweight"],
+  kettlebells: ["Bodyweight"],
+  bands: ["Bodyweight"],
+  bodyweight: ["Bodyweight"],
+  cables: ["Cable", "Bodyweight"],
+  smith_machine: ["Machine", "Bodyweight"],
+};
+
+function getAvailableEquipment(profileEquipment) {
+  const available = new Set();
+  (profileEquipment || []).forEach(id => {
+    (EQUIPMENT_MAP[id] || []).forEach(eq => available.add(eq));
+  });
+  return available;
+}
 
 /* ── Helpers to map between trainingSequence and weekTemplate ── */
 
@@ -22,6 +44,9 @@ export default function StepExercises({ plan, onChange }) {
   const [selectedSeqIdx, setSelectedSeqIdx] = useState(0);
   const [search, setSearch] = useState("");
   const [filterMuscle, setFilterMuscle] = useState("all");
+  const [equipmentOnly, setEquipmentOnly] = useState(true);
+  const profile = useMemo(() => loadProfile(), []);
+  const availableEquipment = useMemo(() => getAvailableEquipment(profile.equipment), [profile.equipment]);
   const [dragIdx, setDragIdx] = useState(null);
   const [expandedIdx, setExpandedIdx] = useState(null);
 
@@ -113,6 +138,7 @@ export default function StepExercises({ plan, onChange }) {
   const filtered = Object.entries(EXERCISES).filter(([, ex]) => {
     if (filterMuscle !== "all" && !ex.muscles.some(m => m.name === filterMuscle)) return false;
     if (search && !ex.name.toLowerCase().includes(search.toLowerCase()) && !ex.muscles.some(m => m.name.toLowerCase().includes(search.toLowerCase()))) return false;
+    if (equipmentOnly && availableEquipment.size > 0 && !availableEquipment.has(ex.equipment)) return false;
     return true;
   });
   const currentExIds = isTrainingDay ? new Set(currentDay.exercises.map(e => e.id)) : new Set();
@@ -498,6 +524,27 @@ export default function StepExercises({ plan, onChange }) {
                 </button>
               ))}
             </div>
+
+            {/* Equipment filter toggle */}
+            {availableEquipment.size > 0 && (
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12 }}>
+                <button
+                  onClick={() => setEquipmentOnly(!equipmentOnly)}
+                  style={{
+                    padding: "5px 12px", borderRadius: 8, fontSize: 10, fontWeight: 600,
+                    cursor: "pointer",
+                    border: `1px solid ${equipmentOnly ? "#22C55E40" : t.borderLight}`,
+                    background: equipmentOnly ? "rgba(34,197,94,0.08)" : "transparent",
+                    color: equipmentOnly ? "#22C55E" : t.textDim,
+                  }}
+                >
+                  {equipmentOnly ? "\u2713 My Equipment" : "All Equipment"}
+                </button>
+                <span style={{ fontSize: 10, color: t.textFaint }}>
+                  {filtered.length} exercise{filtered.length !== 1 ? "s" : ""}
+                </span>
+              </div>
+            )}
 
             {/* Exercise list */}
             <div style={{ maxHeight: 520, overflowY: "auto", borderRadius: 12, border: `1px solid ${t.border}` }}>
