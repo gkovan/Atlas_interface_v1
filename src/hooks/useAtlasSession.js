@@ -206,8 +206,8 @@ export function useAtlasSession({ navigate }) {
     if (!testMode) {
       updateUserMetadata({ onboarding_completed: true });
     }
-    navigate(hasSavedPlan() ? "/dashboard" : "/builder");
-  }, [navigate, testMode]);
+    // Navigation is handled by App.jsx wrapper which does intent-based routing
+  }, [testMode]);
 
   const handleRestartOnboarding = useCallback(() => {
     setOnboardingDone(false);
