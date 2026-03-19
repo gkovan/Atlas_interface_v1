@@ -129,86 +129,79 @@ export default function App() {
 
   const activatePlan = () => activateBuilderPlan(builderPlan, applyAllTimeOff);
 
-  // Wrap the hook's onboarding handler with intent-based routing
+  // Wrap the hook's onboarding handler with intent-based routing.
+  // Navigate FIRST to avoid the route guard race: setOnboardingDone(true) in
+  // the base handler triggers a re-render where the /onboarding route guard
+  // would redirect to /dashboard via <Navigate replace /> before our intent
+  // navigation fires.
   const handleOnboardingComplete = (profile, options = {}) => {
-    // Base handler: saves profile, sets flags, persists to Supabase
-    baseHandleOnboardingComplete(profile);
-
     const { intent, selectedPlan, importedPlan } = options;
 
+    // Determine destination before setting onboardingDone (which triggers re-render)
     if (intent === "skip") {
-      // Path C: go to dashboard with no plan
       navigate("/dashboard");
-      return;
-    }
-
-    if (intent === "has_plan") {
+    } else if (intent === "has_plan") {
       if (importedPlan) {
         startBuilder(importedPlan, 1);
       } else {
         startBuilder(null, 0);
       }
-      return;
-    }
-
-    if (intent === "explore" && selectedPlan) {
+    } else if (intent === "explore" && selectedPlan) {
       if (selectedPlan.type === "browse") {
         startBuilder(null, 0);
-        return;
-      }
-      // Build the plan from the selected recommendation
-      let builtPlan;
-      if (selectedPlan.type === "template") {
-        const tmpl = PLAN_TEMPLATES.find(t => t.key === selectedPlan.key);
-        builtPlan = tmpl ? buildPlanFromTemplate(tmpl) : null;
       } else {
-        builtPlan = buildPlanFromPreset(selectedPlan.key);
-      }
+        let builtPlan;
+        if (selectedPlan.type === "template") {
+          const tmpl = PLAN_TEMPLATES.find(t => t.key === selectedPlan.key);
+          builtPlan = tmpl ? buildPlanFromTemplate(tmpl) : null;
+        } else {
+          builtPlan = buildPlanFromPreset(selectedPlan.key);
+        }
 
-      if (builtPlan) {
-        // Pre-fill schedule from day availability
-        if (profile.dayAvailability) {
-          const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-          const trainDays = builtPlan.weekTemplate.filter(d => !d.isRest);
-          const availableDays = WEEKDAY_KEYS
-            .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
-            .filter(d => d.avail === "available");
-          if (availableDays.length > 0 && trainDays.length > 0) {
-            const newWt = builtPlan.weekTemplate.map(() => ({ label: "Rest", isRest: true, exercises: [] }));
-            let trainIdx = 0;
-            for (const day of availableDays) {
-              if (trainIdx < trainDays.length) {
-                newWt[day.i] = { ...trainDays[trainIdx] };
-                trainIdx++;
-              }
-            }
-            if (trainIdx < trainDays.length) {
-              const maybeDays = WEEKDAY_KEYS
-                .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
-                .filter(d => d.avail === "maybe" && newWt[d.i].isRest);
-              for (const day of maybeDays) {
+        if (builtPlan) {
+          // Pre-fill schedule from day availability
+          if (profile.dayAvailability) {
+            const WEEKDAY_KEYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+            const trainDays = builtPlan.weekTemplate.filter(d => !d.isRest);
+            const availableDays = WEEKDAY_KEYS
+              .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
+              .filter(d => d.avail === "available");
+            if (availableDays.length > 0 && trainDays.length > 0) {
+              const newWt = builtPlan.weekTemplate.map(() => ({ label: "Rest", isRest: true, exercises: [] }));
+              let trainIdx = 0;
+              for (const day of availableDays) {
                 if (trainIdx < trainDays.length) {
                   newWt[day.i] = { ...trainDays[trainIdx] };
                   trainIdx++;
                 }
               }
+              if (trainIdx < trainDays.length) {
+                const maybeDays = WEEKDAY_KEYS
+                  .map((key, i) => ({ key, i, avail: profile.dayAvailability[key] }))
+                  .filter(d => d.avail === "maybe" && newWt[d.i].isRest);
+                for (const day of maybeDays) {
+                  if (trainIdx < trainDays.length) {
+                    newWt[day.i] = { ...trainDays[trainIdx] };
+                    trainIdx++;
+                  }
+                }
+              }
+              builtPlan.weekTemplate = newWt;
             }
-            builtPlan.weekTemplate = newWt;
           }
+          startBuilder(builtPlan, 1);
+        } else {
+          startBuilder(null, 0);
         }
-        startBuilder(builtPlan, 1);
-      } else {
-        startBuilder(null, 0);
       }
-      return;
+    } else {
+      // Fallback
+      navigate(hasSavedPlan() ? "/dashboard" : "/builder");
     }
 
-    // Fallback: dashboard or builder
-    if (hasSavedPlan()) {
-      navigate("/dashboard");
-    } else {
-      startBuilder(null, 0);
-    }
+    // Now persist profile and set onboardingDone — the navigate above already
+    // changed the location so the /onboarding route guard won't interfere
+    baseHandleOnboardingComplete(profile);
   };
 
   const dashLayoutProps = useMemo(() => ({
