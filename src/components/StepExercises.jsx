@@ -55,6 +55,8 @@ export default function StepExercises({ plan, onChange }) {
   const [supersetSelection, setSupersetSelection] = useState(new Set());
   const [editingSupersetGroup, setEditingSupersetGroup] = useState(null);
   const [editingSetKey, setEditingSetKey] = useState(null); // "exIdx_setIdx" for inline pill editing
+  const [dragSetFrom, setDragSetFrom] = useState(null); // index in timeline being dragged
+  const [dragSetOver, setDragSetOver] = useState(null); // index being dragged over
 
   // Collapsible filter/suggestion sections
   const [showMuscleFilter, setShowMuscleFilter] = useState(false);
@@ -82,6 +84,7 @@ export default function StepExercises({ plan, onChange }) {
   const removeSet = (ei, si) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map((e, i) => { if (i !== ei) return e; const sd = e.setDetails.filter((_, j) => j !== si); return { ...e, setDetails: sd.length ? sd : [{ reps: 10, weight: 0 }] }; }) }));
   const reorderExercise = (from, to) => { if (from === to) return; setExpandedIdx(null); updateDay(selectedSeqIdx, d => { const a = [...d.exercises]; const [it] = a.splice(from, 1); a.splice(to, 0, it); return { ...d, exercises: a }; }); };
   const setSupersetStartSet = (ei, val) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map((e, i) => i !== ei ? e : { ...e, supersetStartSet: val }) }));
+  const saveSupersetOrder = (groupId, order) => updateDay(selectedSeqIdx, d => ({ ...d, exercises: d.exercises.map(e => e.supersetGroup === groupId ? { ...e, supersetOrder: order } : e) }));
 
   // Create superset from selection
   const createSuperset = () => {
@@ -129,11 +132,12 @@ export default function StepExercises({ plan, onChange }) {
     setSupersetMode(null);
   };
 
-  // Toggle exercise selection for superset creation
+  // Toggle exercise selection for superset creation (max 2)
   const toggleSelection = (ei) => {
     setSupersetSelection(prev => {
       const next = new Set(prev);
-      if (next.has(ei)) next.delete(ei); else next.add(ei);
+      if (next.has(ei)) next.delete(ei);
+      else if (next.size < 2) next.add(ei);
       return next;
     });
   };
@@ -196,15 +200,22 @@ export default function StepExercises({ plan, onChange }) {
                 color: SS_COLORS[gi % SS_COLORS.length],
                 letter: String.fromCharCode(65 + gi),
               }));
-              // Build interleaved timeline
+              // Build timeline (custom order or default interleaved)
               const maxSets = Math.max(...gExs.map(g => g.entry.setDetails.length));
-              const timelineSets = [];
-              for (let si = 0; si < maxSets; si++) {
-                gExs.forEach(g => {
-                  if (si < g.entry.setDetails.length)
-                    timelineSets.push({ g, si });
-                });
+              const existingOrder = gExs[0]?.entry.supersetOrder;
+              let timelineSets = [];
+              if (existingOrder && existingOrder.length > 0) {
+                timelineSets = existingOrder
+                  .map(o => { const g = gExs.find(g => g.idx === o.ei); return g && o.si < g.entry.setDetails.length ? { g, si: o.si } : null; })
+                  .filter(Boolean);
+                // Append any new sets not in saved order
+                gExs.forEach(g => { for (let si = 0; si < g.entry.setDetails.length; si++) { if (!timelineSets.some(t => t.g.idx === g.idx && t.si === si)) timelineSets.push({ g, si }); } });
+              } else {
+                for (let si = 0; si < maxSets; si++) {
+                  gExs.forEach(g => { if (si < g.entry.setDetails.length) timelineSets.push({ g, si }); });
+                }
               }
+              const hasCustomOrder = !!existingOrder && existingOrder.length > 0;
               return (
                 <div style={{ background: "rgba(139,92,246,0.04)", border: "1px solid rgba(139,92,246,0.2)", borderRadius: 12, padding: 16, marginBottom: 12 }}>
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
@@ -223,29 +234,48 @@ export default function StepExercises({ plan, onChange }) {
                     ))}
                   </div>
 
-                  {/* Interleaved timeline */}
+                  {/* Draggable timeline */}
                   <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
                     {timelineSets.map(({ g, si }, i) => {
                       const set = g.entry.setDetails[si];
                       const key = `${g.idx}_${si}`;
                       const isEditing = editingSetKey === key;
+                      const isDragging = dragSetFrom === i;
+                      const isOver = dragSetOver === i;
                       return (
-                        <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                        <div key={`${g.idx}_${si}_${i}`} style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
                           <div
+                            draggable
+                            onDragStart={(e) => { setDragSetFrom(i); e.dataTransfer.effectAllowed = "move"; }}
+                            onDragOver={(e) => { e.preventDefault(); setDragSetOver(i); }}
+                            onDragLeave={() => { if (dragSetOver === i) setDragSetOver(null); }}
+                            onDrop={() => {
+                              if (dragSetFrom != null && dragSetFrom !== i) {
+                                const reordered = [...timelineSets];
+                                const [moved] = reordered.splice(dragSetFrom, 1);
+                                reordered.splice(i, 0, moved);
+                                saveSupersetOrder(editingSupersetGroup, reordered.map(t => ({ ei: t.g.idx, si: t.si })));
+                              }
+                              setDragSetFrom(null); setDragSetOver(null);
+                            }}
+                            onDragEnd={() => { setDragSetFrom(null); setDragSetOver(null); }}
                             onClick={() => setEditingSetKey(isEditing ? null : key)}
                             style={{
                               borderLeft: `3px solid ${g.color}`,
                               borderRadius: 8,
                               background: isEditing ? `${g.color}18` : `${g.color}08`,
-                              padding: "6px 10px 8px 8px",
-                              cursor: "pointer",
+                              padding: "4px 10px 8px 8px",
+                              cursor: "grab",
                               textAlign: "center",
                               minWidth: 72,
-                              border: isEditing ? `1px solid ${g.color}60` : `1px solid ${g.color}15`,
+                              border: isOver ? `1px solid #8B5CF6` : isEditing ? `1px solid ${g.color}60` : `1px solid ${g.color}15`,
                               borderLeftWidth: 3,
                               transition: "all 0.15s",
+                              opacity: isDragging ? 0.35 : 1,
+                              transform: isOver ? "scale(1.05)" : "none",
                             }}
                           >
+                            <div style={{ fontSize: 8, color: t.textDim, letterSpacing: "0.1em", marginBottom: 1, cursor: "grab" }}>{"\u2807"}</div>
                             <div style={{ fontSize: 9, fontWeight: 800, color: g.color, marginBottom: 2 }}>{g.letter}</div>
                             <div style={{ fontSize: 9, color: t.textDim, textTransform: "uppercase", marginBottom: 2 }}>Set {si + 1}</div>
                             <div style={{ fontSize: 13, fontWeight: 600, color: t.text }}>{set.weight} x {set.reps}</div>
@@ -265,6 +295,12 @@ export default function StepExercises({ plan, onChange }) {
                       );
                     })}
                   </div>
+                  {/* Reset order */}
+                  {hasCustomOrder && (
+                    <button onClick={() => saveSupersetOrder(editingSupersetGroup, null)} style={{ fontSize: 9, color: t.textDim, background: "none", border: "none", cursor: "pointer", marginBottom: 8, textDecoration: "underline" }}>
+                      Reset to default order
+                    </button>
+                  )}
 
                   {/* Add set buttons */}
                   <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
@@ -399,7 +435,8 @@ export default function StepExercises({ plan, onChange }) {
                   const isExp = expandedIdx === ei;
                   const sm = summarizeSets(entry);
                   const isSelected = supersetSelection.has(ei);
-                  const canSelect = isInCreateMode;
+                  const maxReached = supersetSelection.size >= 2 && !isSelected;
+                  const canSelect = isInCreateMode && !maxReached;
 
                   items.push(
                     <div key={`${entry.id}-${ei}`} style={{ marginBottom: 6 }}>
@@ -409,7 +446,7 @@ export default function StepExercises({ plan, onChange }) {
                         onDragOver={e => !isInCreateMode && e.preventDefault()}
                         onDrop={() => { if (!isInCreateMode) { reorderExercise(dragIdx, ei); setDragIdx(null); } }}
                         onDragEnd={() => setDragIdx(null)}
-                        onClick={() => isInCreateMode && canSelect && toggleSelection(ei)}
+                        onClick={() => canSelect && toggleSelection(ei)}
                         style={{
                           background: isSelected ? "rgba(139,92,246,0.06)" : isExp ? t.surface2 : t.surface3,
                           border: `1px solid ${isSelected ? "#8B5CF6" : dragIdx === ei ? "#3B82F6" : isExp ? t.borderLight : t.border}`,
@@ -423,8 +460,9 @@ export default function StepExercises({ plan, onChange }) {
                         {isInCreateMode ? (
                           <div style={{
                             width: 18, height: 18, borderRadius: 9,
-                            border: `2px solid ${isSelected ? "#8B5CF6" : t.borderLight}`,
+                            border: `2px solid ${isSelected ? "#8B5CF6" : maxReached ? `${t.borderLight}60` : t.borderLight}`,
                             background: isSelected ? "#8B5CF6" : "transparent",
+                            opacity: maxReached ? 0.35 : 1,
                             display: "flex", alignItems: "center", justifyContent: "center",
                             flexShrink: 0, transition: "all 0.15s",
                           }}>
@@ -483,7 +521,7 @@ export default function StepExercises({ plan, onChange }) {
             {/* Create Superset action bar */}
             {supersetMode === "create" && (
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "10px 14px", marginTop: 8, background: "rgba(139,92,246,0.04)", border: "1px solid rgba(139,92,246,0.2)", borderRadius: 10 }}>
-                <span style={{ fontSize: 11, color: "#8B5CF6", fontWeight: 600 }}>{supersetSelection.size} selected</span>
+                <span style={{ fontSize: 11, color: "#8B5CF6", fontWeight: 600 }}>{supersetSelection.size} selected{supersetSelection.size >= 2 ? " (max)" : ""}</span>
                 <div style={{ display: "flex", gap: 8 }}>
                   <button onClick={() => { setSupersetMode(null); setSupersetSelection(new Set()); }} style={{ background: "transparent", border: `1px solid ${t.borderLight}`, borderRadius: 8, padding: "5px 14px", cursor: "pointer", fontSize: 10, fontWeight: 600, color: t.textDim }}>Cancel</button>
                   <button onClick={createSuperset} disabled={supersetSelection.size < 2} style={{ background: supersetSelection.size >= 2 ? "#8B5CF6" : t.surface2, border: "none", borderRadius: 8, padding: "5px 14px", cursor: supersetSelection.size >= 2 ? "pointer" : "not-allowed", fontSize: 10, fontWeight: 600, color: supersetSelection.size >= 2 ? "#fff" : t.textDim }}>Create Superset ({supersetSelection.size})</button>

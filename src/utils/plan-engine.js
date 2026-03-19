@@ -63,6 +63,7 @@ export function buildMonthFromPlan(plan) {
           };
           if (entry.supersetGroup != null) ex.supersetGroup = entry.supersetGroup;
           if (entry.supersetStartSet != null) ex.supersetStartSet = entry.supersetStartSet;
+          if (entry.supersetOrder) ex.supersetOrder = entry.supersetOrder;
           return ex;
         });
         return {
