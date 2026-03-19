@@ -234,14 +234,30 @@ export default function GymMode({ day, logged, onLog, onEnd, startTime }) {
     if (gid != null) {
       const group = ssGroups.get(gid);
       group.forEach(idx => visited.add(idx));
-      // Interleave: for each set round, go through each exercise in the group
-      const maxSets = Math.max(...group.map(idx => day.exercises[idx].sets.length));
-      for (let si = 0; si < maxSets; si++) {
+      // Use custom order if available, otherwise default interleave
+      const customOrder = day.exercises[group[0]]?.supersetOrder;
+      if (customOrder && customOrder.length > 0) {
+        // Custom order: filter to valid entries, append any missing
+        const ordered = customOrder
+          .filter(o => group.includes(o.ei) && o.si < day.exercises[o.ei].sets.length);
+        // Append any sets not in custom order
         group.forEach(idx => {
-          if (si < day.exercises[idx].sets.length) {
-            setOrder.push({ ei: idx, si, isSuperset: true, isLastInGroup: idx === group[group.length - 1] });
+          for (let si = 0; si < day.exercises[idx].sets.length; si++) {
+            if (!ordered.some(o => o.ei === idx && o.si === si)) ordered.push({ ei: idx, si });
           }
         });
+        ordered.forEach((o, oi) => {
+          setOrder.push({ ei: o.ei, si: o.si, isSuperset: true, isLastInGroup: oi === ordered.length - 1 || ordered[oi + 1]?.ei !== o.ei });
+        });
+      } else {
+        const maxSets = Math.max(...group.map(idx => day.exercises[idx].sets.length));
+        for (let si = 0; si < maxSets; si++) {
+          group.forEach(idx => {
+            if (si < day.exercises[idx].sets.length) {
+              setOrder.push({ ei: idx, si, isSuperset: true, isLastInGroup: idx === group[group.length - 1] });
+            }
+          });
+        }
       }
     } else {
       visited.add(ei);

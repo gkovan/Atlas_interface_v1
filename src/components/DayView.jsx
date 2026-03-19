@@ -590,13 +590,20 @@ export default function DayView({ day, planId, onBack, onPrevDay, onNextDay }) {
               return { idx, entry: e, ex: exData, color, letter };
             });
 
-            // Build zippered set array
-            const zipped = [];
-            const maxSets = Math.max(...groupExercises.map(g => g.entry.sets.length));
-            for (let si = 0; si < maxSets; si++) {
-              for (const g of groupExercises) {
-                if (si < g.entry.sets.length) {
-                  zipped.push({ g, set: g.entry.sets[si], si });
+            // Build zippered set array (custom order or default interleave)
+            const customOrder = groupExercises[0]?.entry.supersetOrder;
+            let zipped = [];
+            if (customOrder && customOrder.length > 0) {
+              zipped = customOrder
+                .map(o => { const g = groupExercises.find(ge => ge.idx === o.ei); return g && o.si < g.entry.sets.length ? { g, set: g.entry.sets[o.si], si: o.si } : null; })
+                .filter(Boolean);
+              // Append any sets not in custom order
+              groupExercises.forEach(g => { for (let si = 0; si < g.entry.sets.length; si++) { if (!zipped.some(z => z.g.idx === g.idx && z.si === si)) zipped.push({ g, set: g.entry.sets[si], si }); } });
+            } else {
+              const maxSets = Math.max(...groupExercises.map(g => g.entry.sets.length));
+              for (let si = 0; si < maxSets; si++) {
+                for (const g of groupExercises) {
+                  if (si < g.entry.sets.length) zipped.push({ g, set: g.entry.sets[si], si });
                 }
               }
             }
