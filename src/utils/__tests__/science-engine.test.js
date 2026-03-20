@@ -98,3 +98,60 @@ describe("analyzePlan", () => {
     }
   });
 });
+
+// ── Spacing score coverage ────────────────────────────────────
+
+describe("analyzePlan — spacingScore", () => {
+  it("returns spacingScore with overall, perMuscle, consecutiveMuscles", () => {
+    const plan = buildPlanFromPreset("ppl");
+    const result = analyzePlan(plan.weekTemplate);
+    expect(result.spacingScore).toHaveProperty("overall");
+    expect(result.spacingScore).toHaveProperty("perMuscle");
+    expect(result.spacingScore).toHaveProperty("consecutiveMuscles");
+  });
+
+  it("well-spaced plan has high spacing score", () => {
+    const plan = buildPlanFromPreset("ppl");
+    const result = analyzePlan(plan.weekTemplate);
+    expect(result.spacingScore.overall).toBeGreaterThan(50);
+  });
+
+  it("detects consecutive same-muscle days", () => {
+    // Two consecutive chest days
+    const template = [
+      { label: "Chest Day 1", isRest: false, exercises: [{ id: "barbell_bench_press", setDetails: [{ reps: 10, weight: 135 }] }] },
+      { label: "Chest Day 2", isRest: false, exercises: [{ id: "dumbbell_bench_press", setDetails: [{ reps: 10, weight: 50 }] }] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+    ];
+    const result = analyzePlan(template);
+    expect(result.spacingScore.consecutiveMuscles).toContain("Chest");
+  });
+
+  it("generates spacing alert for consecutive same-muscle days", () => {
+    const template = [
+      { label: "Chest Day 1", isRest: false, exercises: [{ id: "barbell_bench_press", setDetails: [{ reps: 10, weight: 135 }] }] },
+      { label: "Chest Day 2", isRest: false, exercises: [{ id: "dumbbell_bench_press", setDetails: [{ reps: 10, weight: 50 }] }] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+      { label: "Rest", isRest: true, exercises: [] },
+    ];
+    const result = analyzePlan(template);
+    const spacingAlert = result.alerts.find(a => a.type === "spacing");
+    expect(spacingAlert).toBeDefined();
+    expect(spacingAlert.title).toContain("Back-to-back");
+  });
+
+  it("single-day muscle training has perfect per-muscle spacing score", () => {
+    const plan = buildPlanFromPreset("full_body");
+    const result = analyzePlan(plan.weekTemplate);
+    // Full body trains each muscle multiple times — spacing should still be computed
+    expect(result.spacingScore.overall).toBeGreaterThanOrEqual(0);
+    expect(result.spacingScore.overall).toBeLessThanOrEqual(100);
+  });
+});

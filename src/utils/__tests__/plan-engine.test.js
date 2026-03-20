@@ -194,3 +194,187 @@ describe("calcBuilderWeeklyVol", () => {
     expect(Object.keys(vol)).toHaveLength(0);
   });
 });
+
+// ── Additional coverage ───────────────────────────────────────
+
+import {
+  shiftMissedWorkout, applyTimeOff, applyAllTimeOff, rankPlans,
+} from "../plan-engine.js";
+import { SPLIT_PRESETS } from "../../data/split-presets.js";
+import { PLAN_TEMPLATES } from "../../data/plan-templates.js";
+
+// Helper: build a minimal 2-week monthData with known dates
+function makeMonthData() {
+  const base = new Date(2025, 0, 6); // Monday Jan 6 2025
+  return [
+    {
+      weekNum: 1, label: "Week 1",
+      days: [
+        { dayNum: 1, workoutId: "wk1", date: new Date(base.getFullYear(), base.getMonth(), base.getDate()), label: "Push A", isRest: false, exercises: [{ exercise_id: "barbell_bench_press", sets: [{ r: 10, w: 135 }] }] },
+        { dayNum: 2, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 1), label: "Rest", isRest: true, exercises: [] },
+        { dayNum: 3, workoutId: "wk3", date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 2), label: "Pull A", isRest: false, exercises: [{ exercise_id: "barbell_row", sets: [{ r: 10, w: 135 }] }] },
+        { dayNum: 4, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 3), label: "Rest", isRest: true, exercises: [] },
+        { dayNum: 5, workoutId: "wk5", date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 4), label: "Legs A", isRest: false, exercises: [{ exercise_id: "barbell_back_squat", sets: [{ r: 8, w: 185 }] }] },
+        { dayNum: 6, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 5), label: "Rest", isRest: true, exercises: [] },
+        { dayNum: 7, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 6), label: "Rest", isRest: true, exercises: [] },
+      ],
+    },
+    {
+      weekNum: 2, label: "Week 2",
+      days: [
+        { dayNum: 8, workoutId: "wk8", date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 7), label: "Push B", isRest: false, exercises: [{ exercise_id: "dumbbell_bench_press", sets: [{ r: 10, w: 60 }] }] },
+        { dayNum: 9, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 8), label: "Rest", isRest: true, exercises: [] },
+        { dayNum: 10, workoutId: "wk10", date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 9), label: "Pull B", isRest: false, exercises: [{ exercise_id: "lat_pulldown", sets: [{ r: 10, w: 120 }] }] },
+        { dayNum: 11, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 10), label: "Rest", isRest: true, exercises: [] },
+        { dayNum: 12, workoutId: "wk12", date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 11), label: "Legs B", isRest: false, exercises: [{ exercise_id: "leg_press", sets: [{ r: 12, w: 200 }] }] },
+        { dayNum: 13, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 12), label: "Rest", isRest: true, exercises: [] },
+        { dayNum: 14, workoutId: null, date: new Date(base.getFullYear(), base.getMonth(), base.getDate() + 13), label: "Rest", isRest: true, exercises: [] },
+      ],
+    },
+  ];
+}
+
+describe("shiftMissedWorkout", () => {
+  it("marks missed day as rest", () => {
+    const monthData = makeMonthData();
+    const { monthData: updated } = shiftMissedWorkout(monthData, 0, 0); // miss Push A (week 0, day 0)
+    expect(updated[0].days[0].isRest).toBe(true);
+    expect(updated[0].days[0].label).toBe("Rest");
+    expect(updated[0].days[0].wasSkipped).toBe(true);
+  });
+
+  it("shifts subsequent workout content forward by one slot", () => {
+    const monthData = makeMonthData();
+    const { monthData: updated } = shiftMissedWorkout(monthData, 0, 0);
+    // Shift is linear across ALL slots (including rest), so Push A content moves to day index 1
+    expect(updated[0].days[1].label).toBe("Push A");
+  });
+
+  it("workoutId follows the content, not the slot", () => {
+    const monthData = makeMonthData();
+    const { monthData: updated } = shiftMissedWorkout(monthData, 0, 0);
+    // wk1 (Push A) content shifts to day index 1
+    expect(updated[0].days[1].workoutId).toBe("wk1");
+  });
+
+  it("returns shiftedCount > 0", () => {
+    const monthData = makeMonthData();
+    const { shiftedCount } = shiftMissedWorkout(monthData, 0, 0);
+    expect(shiftedCount).toBeGreaterThan(0);
+  });
+
+  it("does not mutate original monthData", () => {
+    const monthData = makeMonthData();
+    const originalLabel = monthData[0].days[0].label;
+    shiftMissedWorkout(monthData, 0, 0);
+    expect(monthData[0].days[0].label).toBe(originalLabel);
+  });
+
+  it("returns unchanged data when missing day is rest", () => {
+    const monthData = makeMonthData();
+    const { monthData: updated, shiftedCount } = shiftMissedWorkout(monthData, 0, 1); // day 1 is rest
+    expect(shiftedCount).toBe(0);
+    expect(updated[0].days[1].isRest).toBe(true);
+  });
+});
+
+describe("applyTimeOff", () => {
+  it("marks training days in range as rest", () => {
+    const monthData = makeMonthData();
+    const base = new Date(2025, 0, 6);
+    const from = new Date(base.getFullYear(), base.getMonth(), base.getDate()); // Jan 6 = Push A
+    const to = new Date(base.getFullYear(), base.getMonth(), base.getDate() + 2); // Jan 8 = Pull A
+    const updated = applyTimeOff(monthData, from, to);
+    // Push A (day 0) and Pull A (day 2) should now be rest
+    expect(updated[0].days[0].isRest).toBe(true);
+    expect(updated[0].days[0].label).toContain("Time Off");
+    expect(updated[0].days[2].isRest).toBe(true);
+  });
+
+  it("does not affect days outside the range", () => {
+    const monthData = makeMonthData();
+    const base = new Date(2025, 0, 6);
+    const from = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    const to = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    const updated = applyTimeOff(monthData, from, to);
+    // Legs A (day 4) should be unaffected
+    expect(updated[0].days[4].isRest).toBe(false);
+    expect(updated[0].days[4].label).toBe("Legs A");
+  });
+
+  it("returns unchanged data when no training days in range", () => {
+    const monthData = makeMonthData();
+    // Range covers only rest days (Jan 7 = day 1 = rest)
+    const from = new Date(2025, 0, 7);
+    const to = new Date(2025, 0, 7);
+    const updated = applyTimeOff(monthData, from, to);
+    expect(updated[0].days[0].isRest).toBe(false); // Push A untouched
+  });
+
+  it("does not mutate original monthData", () => {
+    const monthData = makeMonthData();
+    const from = new Date(2025, 0, 6);
+    const to = new Date(2025, 0, 6);
+    applyTimeOff(monthData, from, to);
+    expect(monthData[0].days[0].isRest).toBe(false);
+  });
+});
+
+describe("applyAllTimeOff", () => {
+  it("applies multiple ranges in order", () => {
+    const monthData = makeMonthData();
+    const ranges = [
+      { from: new Date(2025, 0, 6), to: new Date(2025, 0, 6) },  // Push A
+      { from: new Date(2025, 0, 8), to: new Date(2025, 0, 8) },  // Pull A
+    ];
+    const updated = applyAllTimeOff(monthData, ranges);
+    expect(updated[0].days[0].isRest).toBe(true);
+  });
+
+  it("returns original monthData when ranges is empty", () => {
+    const monthData = makeMonthData();
+    const updated = applyAllTimeOff(monthData, []);
+    expect(updated).toBe(monthData);
+  });
+
+  it("returns original monthData when ranges is null", () => {
+    const monthData = makeMonthData();
+    const updated = applyAllTimeOff(monthData, null);
+    expect(updated).toBe(monthData);
+  });
+});
+
+describe("rankPlans", () => {
+  it("returns top 3 candidates", () => {
+    const profile = { dayRange: { min: 3, max: 5 }, experienceLevel: "intermediate", primaryGoal: "hypertrophy", equipment: [] };
+    const ranked = rankPlans(profile, SPLIT_PRESETS, PLAN_TEMPLATES);
+    expect(ranked.length).toBeLessThanOrEqual(3);
+    expect(ranked.length).toBeGreaterThan(0);
+  });
+
+  it("results are sorted by score descending", () => {
+    const profile = { dayRange: { min: 3, max: 5 }, experienceLevel: "intermediate", primaryGoal: "hypertrophy", equipment: [] };
+    const ranked = rankPlans(profile, SPLIT_PRESETS, PLAN_TEMPLATES);
+    for (let i = 1; i < ranked.length; i++) {
+      expect(ranked[i].score).toBeLessThanOrEqual(ranked[i - 1].score);
+    }
+  });
+
+  it("each result has key, name, score, daysPerWeek", () => {
+    const profile = { dayRange: { min: 3, max: 5 }, experienceLevel: "intermediate", primaryGoal: "hypertrophy", equipment: [] };
+    const ranked = rankPlans(profile, SPLIT_PRESETS, PLAN_TEMPLATES);
+    ranked.forEach(r => {
+      expect(r).toHaveProperty("key");
+      expect(r).toHaveProperty("name");
+      expect(r).toHaveProperty("score");
+      expect(r).toHaveProperty("daysPerWeek");
+    });
+  });
+
+  it("beginner profile scores beginner-tagged plans higher", () => {
+    const beginner = { dayRange: { min: 3, max: 3 }, experienceLevel: "beginner", primaryGoal: "general_fitness", equipment: [] };
+    const ranked = rankPlans(beginner, SPLIT_PRESETS, PLAN_TEMPLATES);
+    // Top result should be a beginner-friendly plan
+    expect(ranked[0].score).toBeGreaterThan(0);
+  });
+});

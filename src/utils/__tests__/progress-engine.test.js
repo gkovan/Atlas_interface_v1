@@ -141,3 +141,84 @@ describe("getOverviewStats", () => {
     expect(stats.streak).toBe(1); // only last day
   });
 });
+
+// ── detectMissedWorkouts ──────────────────────────────────────
+
+import { detectMissedWorkouts } from "../progress-engine.js";
+
+describe("detectMissedWorkouts", () => {
+  it("returns past unlogged training days as missed", () => {
+    // Use dates well in the past so they're always "past"
+    const pastMonthData = [
+      {
+        weekNum: 1, label: "Week 1",
+        days: [
+          { dayNum: 1, workoutId: null, date: new Date(2024, 0, 1), label: "Push A", isRest: false, exercises: [] },
+          { dayNum: 2, workoutId: null, date: new Date(2024, 0, 2), label: "Rest", isRest: true, exercises: [] },
+          { dayNum: 3, workoutId: null, date: new Date(2024, 0, 3), label: "Pull A", isRest: false, exercises: [] },
+        ],
+      },
+    ];
+    const missed = detectMissedWorkouts({}, pastMonthData, "plan_test");
+    expect(missed.length).toBe(2); // Push A and Pull A
+    expect(missed[0].label).toBe("Push A");
+    expect(missed[1].label).toBe("Pull A");
+  });
+
+  it("does not flag rest days as missed", () => {
+    const pastMonthData = [
+      {
+        weekNum: 1, label: "Week 1",
+        days: [
+          { dayNum: 1, workoutId: null, date: new Date(2024, 0, 1), label: "Rest", isRest: true, exercises: [] },
+        ],
+      },
+    ];
+    const missed = detectMissedWorkouts({}, pastMonthData, "plan_test");
+    expect(missed.length).toBe(0);
+  });
+
+  it("does not flag logged training days as missed", () => {
+    const pastMonthData = [
+      {
+        weekNum: 1, label: "Week 1",
+        days: [
+          { dayNum: 1, workoutId: "wk1", date: new Date(2024, 0, 1), label: "Push A", isRest: false, exercises: [] },
+        ],
+      },
+    ];
+    const logs = { "wk1": { "0_0": { w: 100, reps: 10 } } };
+    const missed = detectMissedWorkouts(logs, pastMonthData, "plan_test");
+    expect(missed.length).toBe(0);
+  });
+
+  it("does not flag future training days as missed", () => {
+    const futureMonthData = [
+      {
+        weekNum: 1, label: "Week 1",
+        days: [
+          { dayNum: 1, workoutId: null, date: new Date(2099, 0, 1), label: "Push A", isRest: false, exercises: [] },
+        ],
+      },
+    ];
+    const missed = detectMissedWorkouts({}, futureMonthData, "plan_test");
+    expect(missed.length).toBe(0);
+  });
+
+  it("returns missed entry with expected shape", () => {
+    const pastMonthData = [
+      {
+        weekNum: 1, label: "Week 1",
+        days: [
+          { dayNum: 1, workoutId: null, date: new Date(2024, 0, 1), label: "Push A", isRest: false, exercises: [] },
+        ],
+      },
+    ];
+    const missed = detectMissedWorkouts({}, pastMonthData, "plan_test");
+    expect(missed[0]).toHaveProperty("weekIdx");
+    expect(missed[0]).toHaveProperty("dayIdx");
+    expect(missed[0]).toHaveProperty("dayNum");
+    expect(missed[0]).toHaveProperty("label");
+    expect(missed[0]).toHaveProperty("date");
+  });
+});
